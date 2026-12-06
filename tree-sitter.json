@@ -7,7 +7,6 @@
       "scope": "source.query",
       "path": ".",
       "file-types": ["scm"],
-      "injection-regex": "^query$",
       "highlights": "queries/highlights.scm"
     }
   ],

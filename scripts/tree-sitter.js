@@ -3,6 +3,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempDisposableSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -136,11 +137,11 @@ function createTreeSitter() {
         rmSync(temporaryDirectory, { recursive: true, force: true });
       }
     },
-    run(arguments_, options = {}) {
+    run(args, options = {}) {
       if (closed) {
         throw new Error("Tree-sitter runner is closed.");
       }
-      return spawnSync(treeSitterExecutable(), arguments_, {
+      return spawnSync(treeSitterExecutable(), args, {
         cwd: root,
         encoding: "utf8",
         maxBuffer: commandOutputLimitBytes,
@@ -166,8 +167,8 @@ function createTreeSitter() {
   });
 }
 
-function runChecked(runner, arguments_, options = { stdio: "inherit" }) {
-  return resultStatus(runner.run(arguments_, options));
+function runChecked(runner, args, options = { stdio: "inherit" }) {
+  return resultStatus(runner.run(args, options));
 }
 
 function generateParsers(outputRoot = root) {
@@ -214,22 +215,23 @@ function buildParsers(runner) {
   return 0;
 }
 
-function testCorpus(arguments_) {
+function testCorpus(args) {
+  const update = args.some(
+    (arg) => arg === "--update" || /^-[dD0rh]*u/.test(arg),
+  );
   if (
-    arguments_.some(
-      (argument) =>
-        ["--update", "--debug-graph", "--open-log"].includes(argument) ||
-        /^-[d0rh]*[uD]/.test(argument),
+    !update &&
+    args.some(
+      (arg) =>
+        ["--debug-graph", "--open-log"].includes(arg) || /^-[d0rh]*D/.test(arg),
     )
   ) {
-    throw new Error(
-      "test-corpus deletes its isolated copy; --update, --debug-graph, and --open-log would lose their output.",
-    );
+    throw new Error("Use tree-sitter test directly to keep debug output.");
   }
-  const testRoot = mkdtempSync(join(tmpdir(), `${packageName}-test-`));
-  let runner;
-
-  try {
+  using scratch = update
+    ? null
+    : mkdtempDisposableSync(join(tmpdir(), `${packageName}-test-`));
+  if (scratch) {
     copyFiles(
       [
         "package.json",
@@ -243,23 +245,22 @@ function testCorpus(arguments_) {
         join("test", "corpus"),
         "tree-sitter.json",
       ],
-      testRoot,
+      scratch.path,
     );
-    runner = createTreeSitter();
-    return runChecked(runner, ["test", ...arguments_], {
-      cwd: testRoot,
+  }
+  const cwd = scratch?.path ?? root;
+  const runner = createTreeSitter();
+  try {
+    return runChecked(runner, ["test", ...args], {
+      cwd,
       stdio: "inherit",
     });
   } finally {
-    try {
-      runner?.close();
-    } finally {
-      rmSync(testRoot, { recursive: true, force: true });
-    }
+    runner.close();
   }
 }
 
-function fuzzParsers(runner, arguments_) {
+function fuzzParsers(runner, args) {
   const directory = mkdtempSync(join(tmpdir(), `${packageName}-fuzz-`));
   try {
     for (const { name, path } of grammars) {
@@ -275,7 +276,7 @@ function fuzzParsers(runner, arguments_) {
       ]);
       if (buildStatus !== 0) return buildStatus;
       const result = runner.run(
-        ["fuzz", "--lib-path", library, "--lang-name", name, ...arguments_],
+        ["fuzz", "--lib-path", library, "--lang-name", name, ...args],
         {
           encoding: "utf8",
           maxBuffer: fuzzOutputLimitBytes,
@@ -341,8 +342,8 @@ function checkQueries() {
   return 0;
 }
 
-function main(arguments_) {
-  const [command, ...rest] = arguments_;
+function main(args) {
+  const [command, ...rest] = args;
   if (command === "generate-all") {
     if (rest.length !== 0) {
       throw new Error("Usage: node scripts/tree-sitter.js generate-all");
@@ -368,7 +369,7 @@ function main(arguments_) {
       return buildParsers(runner);
     }
     if (command === "fuzz-all") return fuzzParsers(runner, rest);
-    return runChecked(runner, arguments_);
+    return runChecked(runner, args);
   } finally {
     runner.close();
   }

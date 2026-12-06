@@ -5,10 +5,17 @@ Supertype with named and anonymous subtype
 ---
 
 (query
-  (pattern body: (node_pattern node: (supertype
-    supertype: (identifier) subtype: (identifier))))
-  (pattern body: (node_pattern node: (supertype
-    supertype: (identifier) subtype: (string (string_content))))))
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        subtype: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        subtype: (string
+          (string_content))))))
 
 ==================
 ERROR and MISSING are query targets, not recovery artifacts
@@ -17,10 +24,21 @@ ERROR and MISSING are query targets, not recovery artifacts
 ---
 
 (query
-  (pattern body: (node_pattern node: (identifier)))
-  (pattern body: (node_pattern node: (missing_node)))
-  (pattern body: (node_pattern node: (missing_node type: (identifier))))
-  (pattern body: (node_pattern node: (missing_node type: (string (string_content))))))
+  (pattern
+    body: (node_pattern
+      node: (identifier)))
+  (pattern
+    body: (node_pattern
+      node: (missing_node)))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (string
+          (string_content))))))
 
 ==================
 Bare underscore splits a field prefix but preserves negated field and supertype names
@@ -29,38 +47,30 @@ Bare underscore splits a field prefix but preserves negated field and supertype 
 ---
 
 (query
-  (pattern body: (node_pattern
-    node: (identifier)
-    (pattern body: (wildcard))
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern body: (node_pattern node: (wildcard))))
-    (negated_field name: (identifier))))
-  (pattern body: (node_pattern node: (supertype
-    supertype: (identifier) subtype: (identifier))))
-  (pattern body: (node_pattern node: (missing_node type: (supertype
-    supertype: (identifier) subtype: (string (string_content)))))))
-
-==================
-Adjacent bare wildcards keep separate patterns while names retain leading underscores
-==================
-__ @second _field: (_x !_field) @_x (#_call? _arg @_x)
----
-
-(query
-  (pattern body: (wildcard))
-  (pattern body: (wildcard) capture: (capture name: (identifier)))
-  (pattern body: (wildcard))
-  (field_constraint
-    name: (identifier)
-    pattern: (pattern
-      body: (node_pattern node: (identifier)
-        (negated_field name: (identifier)))
-      capture: (capture name: (identifier))))
-  (predicate
-    name: (identifier)
-    argument: (identifier)
-    argument: (capture name: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (pattern
+        body: (wildcard))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard))))
+      (negated_field
+        name: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        subtype: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (supertype
+          supertype: (identifier)
+          subtype: (string
+            (string_content)))))))
 
 ==================
 Typed missing nodes leave subsequent field names in their constraints
@@ -71,23 +81,35 @@ Typed missing nodes leave subsequent field names in their constraints
 ---
 
 (query
-  (pattern body: (node_pattern
-    node: (missing_node type: (identifier))
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern body: (node_pattern node: (wildcard))))))
-  (pattern body: (node_pattern
-    node: (missing_node type: (identifier))
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern body: (node_pattern node: (wildcard))))))
-  (pattern body: (node_pattern
-    node: (missing_node type: (identifier))
-    (comment)
-    (field_constraint
-      name: (identifier)
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard))))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard))))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))
       (comment)
-      pattern: (pattern body: (node_pattern node: (wildcard)))))))
+      (field_constraint
+        name: (identifier)
+        (comment)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard)))))))
 
 ==================
 Missing node types and subsequent child patterns retain distinct owners
@@ -96,16 +118,31 @@ Missing node types and subsequent child patterns retain distinct owners
 ---
 
 (query
-  (pattern body: (node_pattern node: (missing_node type: (identifier))))
-  (pattern body: (node_pattern node: (missing_node type: (identifier))))
-  (pattern body: (node_pattern
-    node: (missing_node type: (string (string_content)))
-    (pattern body: (string (string_content)))))
-  (pattern body: (node_pattern
-    node: (missing_node type: (identifier))
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern body: (node_pattern node: (wildcard)))))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (string
+          (string_content)))
+      (pattern
+        body: (string
+          (string_content)))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard)))))))
 
 ==================
 Named and unrestricted wildcards
@@ -114,8 +151,11 @@ Named and unrestricted wildcards
 ---
 
 (query
-  (pattern body: (node_pattern node: (wildcard)))
-  (pattern body: (wildcard)))
+  (pattern
+    body: (node_pattern
+      node: (wildcard)))
+  (pattern
+    body: (wildcard)))
 
 ==================
 Accept unresolved supertype without semantic validation
@@ -126,7 +166,9 @@ Accept unresolved supertype without semantic validation
 (query
   (pattern
     body: (node_pattern
-      node: (supertype supertype: (identifier) subtype: (identifier)))))
+      node: (supertype
+        supertype: (identifier)
+        subtype: (identifier)))))
 
 ==================
 Accept unknown missing node type without semantic validation
@@ -134,7 +176,11 @@ Accept unknown missing node type without semantic validation
 (MISSING unknown)
 ---
 
-(query (pattern body: (node_pattern node: (missing_node type: (identifier)))))
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier)))))
 
 ==================
 Accept unknown missing node supertype without semantic validation
@@ -146,95 +192,9 @@ Accept unknown missing node supertype without semantic validation
   (pattern
     body: (node_pattern
       node: (missing_node
-        type: (supertype supertype: (identifier) subtype: (identifier))))))
-
-==================
-Adjacent bare wildcards with a capture
-==================
-__ @second
----
-
-(query
-  (pattern body: (wildcard))
-  (pattern body: (wildcard) capture: (capture name: (identifier))))
-
-==================
-Adjacent bare wildcards and a field inside a node
-==================
-(node __ @second _field: (x))
----
-
-(query
-  (pattern
-    body: (node_pattern
-      node: (identifier)
-      (pattern body: (wildcard))
-      (pattern body: (wildcard) capture: (capture name: (identifier)))
-      (pattern body: (wildcard))
-      (field_constraint
-        name: (identifier)
-        pattern: (pattern body: (node_pattern node: (identifier)))))))
-
-==================
-Adjacent bare wildcards and a field inside a group
-==================
-((x) _field: (y) __)
----
-
-(query
-  (pattern
-    body: (group
-      (pattern body: (node_pattern node: (identifier)))
-      (pattern body: (wildcard))
-      (field_constraint
-        name: (identifier)
-        pattern: (pattern body: (node_pattern node: (identifier))))
-      (pattern body: (wildcard))
-      (pattern body: (wildcard)))))
-
-==================
-Adjacent bare wildcards and a field inside an alternation
-==================
-[__ _field: (x)]
----
-
-(query
-  (pattern
-    body: (alternation
-      (pattern body: (wildcard))
-      (pattern body: (wildcard))
-      (pattern body: (wildcard))
-      (field_constraint
-        name: (identifier)
-        pattern: (pattern body: (node_pattern node: (identifier)))))))
-
-==================
-Bare wildcard ends a field before the adjacent field
-==================
-field: _inner: (x)
----
-
-(query
-  (field_constraint name: (identifier) pattern: (pattern body: (wildcard)))
-  (field_constraint
-    name: (identifier)
-    pattern: (pattern body: (node_pattern node: (identifier)))))
-
-==================
-Adjacent wildcards and capture names keep separate ranges
-:cst
-==================
-__ @x
----
-
-0:0 - 0:5   query
-0:0 - 0:1     pattern
-0:0 - 0:1       body: wildcard `_`
-0:1 - 0:5     pattern
-0:1 - 0:2       body: wildcard `_`
-0:3 - 0:5       capture: capture
-0:3 - 0:4         "@"
-0:4 - 0:5         name: identifier `x`
+        type: (supertype
+          supertype: (identifier)
+          subtype: (identifier))))))
 
 ==================
 Bare wildcard splits a field prefix without changing ranges
@@ -298,6 +258,153 @@ Missing type and supertype names retain underscores
 0:23 - 0:24           "/"
 0:24 - 0:28           subtype: identifier `_sub`
 0:28 - 0:29         ")"
+
+==================
+Adjacent bare wildcards keep separate patterns while names retain leading underscores
+==================
+__ @second _field: (_x !_field) @_x (#_call? _arg @_x)
+---
+
+(query
+  (pattern
+    body: (wildcard))
+  (pattern
+    body: (wildcard)
+    capture: (capture
+      name: (identifier)))
+  (pattern
+    body: (wildcard))
+  (field_constraint
+    name: (identifier)
+    pattern: (pattern
+      body: (node_pattern
+        node: (identifier)
+        (negated_field
+          name: (identifier)))
+      capture: (capture
+        name: (identifier))))
+  (predicate
+    name: (identifier)
+    argument: (identifier)
+    argument: (capture
+      name: (identifier))))
+
+==================
+Adjacent bare wildcards with a capture
+==================
+__ @second
+---
+
+(query
+  (pattern
+    body: (wildcard))
+  (pattern
+    body: (wildcard)
+    capture: (capture
+      name: (identifier))))
+
+==================
+Adjacent bare wildcards and a field inside a node
+==================
+(node __ @second _field: (x))
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (pattern
+        body: (wildcard))
+      (pattern
+        body: (wildcard)
+        capture: (capture
+          name: (identifier)))
+      (pattern
+        body: (wildcard))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (identifier)))))))
+
+==================
+Adjacent bare wildcards and a field inside a group
+==================
+((x) _field: (y) __)
+---
+
+(query
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      (pattern
+        body: (wildcard))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (identifier))))
+      (pattern
+        body: (wildcard))
+      (pattern
+        body: (wildcard)))))
+
+==================
+Adjacent bare wildcards and a field inside an alternation
+==================
+[__ _field: (x)]
+---
+
+(query
+  (pattern
+    body: (alternation
+      (pattern
+        body: (wildcard))
+      (pattern
+        body: (wildcard))
+      (pattern
+        body: (wildcard))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (identifier)))))))
+
+==================
+Bare wildcard ends a field before the adjacent field
+==================
+field: _inner: (x)
+---
+
+(query
+  (field_constraint
+    name: (identifier)
+    pattern: (pattern
+      body: (wildcard)))
+  (field_constraint
+    name: (identifier)
+    pattern: (pattern
+      body: (node_pattern
+        node: (identifier)))))
+
+==================
+Adjacent wildcards and capture names keep separate ranges
+:cst
+==================
+__ @x
+---
+
+0:0 - 0:5   query
+0:0 - 0:1     pattern
+0:0 - 0:1       body: wildcard `_`
+0:1 - 0:5     pattern
+0:1 - 0:2       body: wildcard `_`
+0:3 - 0:5       capture: capture
+0:3 - 0:4         "@"
+0:4 - 0:5         name: identifier `x`
+
 ==================
 Reject bare wildcard opening a group
 :error

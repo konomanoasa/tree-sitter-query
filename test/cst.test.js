@@ -20,9 +20,10 @@ function parseCorpus(text) {
         `unsupported corpus attribute: ${attribute}`,
       );
     }
-    const parts = sections[index + 1].split("\n---\n");
-    assert.equal(parts.length, 2, `${name}: expected one output separator`);
-    const source = parts[0];
+    const body = sections[index + 1];
+    const end = body.lastIndexOf("\n---\n");
+    assert.notEqual(end, -1, `${name}: missing output separator`);
+    const source = body.slice(0, end);
     assert.ok(
       !source.endsWith("\r"),
       `${name}: a trailing CR would be stripped by the corpus reader`,
@@ -49,13 +50,13 @@ test("query: corpus inputs retain BOM NUL CRLF and surrounding whitespace", () =
   const text = [
     "==================\nEmpty\n==================\n\n---\n(query)\n\n",
     "==================\nLayout\n:cst\n==================\n",
-    "\uFEFF \t\r\n(node)\n\n\n---\nignored output\n\n",
+    "\uFEFF \t\r\n---\n(node)\n\n\n---\nignored output\n\n",
     "==================\nNUL\n:error\n==================\n",
     "\n(node)\0(other)\n---\n",
   ].join("");
   assert.deepEqual(parseCorpus(text), [
     { name: "Empty", source: "" },
-    { name: "Layout", source: "\uFEFF \t\r\n(node)\n\n" },
+    { name: "Layout", source: "\uFEFF \t\r\n---\n(node)\n\n" },
     { name: "NUL", source: "\n(node)\0(other)" },
   ]);
 });

@@ -5,12 +5,19 @@ Predicate capture references and literal arguments
 ---
 
 (query
-  (pattern body: (group
-    (pattern body: (node_pattern node: (identifier)) capture: (capture name: (identifier)))
-    (predicate
-      name: (identifier)
-      argument: (capture name: (identifier))
-      argument: (string (string_content))))))
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier))
+        capture: (capture
+          name: (identifier)))
+      (predicate
+        name: (identifier)
+        argument: (capture
+          name: (identifier))
+        argument: (string
+          (string_content))))))
 
 ==================
 Directive arguments preserve dotted names and spelling
@@ -19,12 +26,18 @@ Directive arguments preserve dotted names and spelling
 ---
 
 (query
-  (pattern body: (group
-    (pattern body: (node_pattern node: (identifier)) capture: (capture name: (identifier)))
-    (directive
-      name: (identifier)
-      argument: (identifier)
-      argument: (string (string_content))))))
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier))
+        capture: (capture
+          name: (identifier)))
+      (directive
+        name: (identifier)
+        argument: (identifier)
+        argument: (string
+          (string_content))))))
 
 ==================
 Custom calls are accepted without validating argument semantics
@@ -35,13 +48,15 @@ Custom calls are accepted without validating argument semantics
 (query
   (predicate
     name: (identifier)
-    argument: (capture name: (identifier))
+    argument: (capture
+      name: (identifier))
     argument: (identifier)
     argument: (identifier)
     argument: (identifier)
     argument: (identifier)
     argument: (identifier))
-  (directive name: (identifier)))
+  (directive
+    name: (identifier)))
 
 ==================
 Predicate inside a node pattern stays in source position
@@ -50,11 +65,21 @@ Predicate inside a node pattern stays in source position
 ---
 
 (query
-  (pattern body: (node_pattern
-    node: (identifier)
-    (predicate name: (identifier) argument: (identifier))
-    (field_constraint name: (identifier) pattern: (pattern body: (node_pattern node: (wildcard))))
-    (directive name: (identifier) argument: (capture name: (identifier))))))
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (predicate
+        name: (identifier)
+        argument: (identifier))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard))))
+      (directive
+        name: (identifier)
+        argument: (capture
+          name: (identifier))))))
 
 ==================
 Alternation owns its alternants and calls in source order
@@ -63,9 +88,15 @@ Alternation owns its alternants and calls in source order
 ---
 
 (query
-  (pattern body: (alternation
-    (pattern body: (node_pattern node: (identifier)))
-    (predicate name: (identifier) argument: (capture name: (identifier))))))
+  (pattern
+    body: (alternation
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      (predicate
+        name: (identifier)
+        argument: (capture
+          name: (identifier))))))
 
 ==================
 Accept custom calls and unresolved captures without semantic validation
@@ -76,9 +107,15 @@ Accept custom calls and unresolved captures without semantic validation
 (query
   (pattern
     body: (group
-      (pattern body: (node_pattern node: (identifier)))
-      (predicate name: (identifier))
-      (directive name: (identifier) argument: (capture name: (identifier))))))
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      (predicate
+        name: (identifier))
+      (directive
+        name: (identifier)
+        argument: (capture
+          name: (identifier))))))
 
 ==================
 Call argument and capture names retain underscores
@@ -98,12 +135,6 @@ Call argument and capture names retain underscores
 0:14 - 0:15         "@"
 0:15 - 0:19         name: identifier `_cap`
 0:19 - 0:20       ")"
-==================
-Reject call without marker
-:error
-==================
-(#name)
----
 
 ==================
 Dot-prefixed predicate owns its anonymous prefix and capture argument
@@ -139,6 +170,13 @@ Dot-prefixed directive owns its anonymous prefix and literal arguments
 0:8  - 0:11       argument: identifier `key`
 0:12 - 0:17       argument: identifier `value`
 0:17 - 0:18       ")"
+
+==================
+Reject call without marker
+:error
+==================
+(#name)
+---
 
 ==================
 Reject dot-prefixed call without marker

@@ -5,14 +5,18 @@ Field and negated field preserve their owners
 ---
 
 (query
-  (pattern body: (node_pattern
-    node: (identifier)
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern
-        body: (node_pattern node: (identifier))
-        capture: (capture name: (identifier))))
-    (negated_field name: (identifier)))))
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (identifier))
+          capture: (capture
+            name: (identifier))))
+      (negated_field
+        name: (identifier)))))
 
 ==================
 Top-level field chains retain their target and postfix operators
@@ -26,9 +30,11 @@ left: right: (node)+ @x
     pattern: (field_constraint
       name: (identifier)
       pattern: (pattern
-        body: (node_pattern node: (identifier))
+        body: (node_pattern
+          node: (identifier))
         quantifier: (quantifier)
-        capture: (capture name: (identifier))))))
+        capture: (capture
+          name: (identifier))))))
 
 ==================
 Node field chains retain both constraints
@@ -37,13 +43,16 @@ Node field chains retain both constraints
 ---
 
 (query
-  (pattern body: (node_pattern
-    node: (identifier)
-    (field_constraint
-      name: (identifier)
-      pattern: (field_constraint
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (field_constraint
         name: (identifier)
-        pattern: (pattern body: (node_pattern node: (wildcard))))))))
+        pattern: (field_constraint
+          name: (identifier)
+          pattern: (pattern
+            body: (node_pattern
+              node: (wildcard))))))))
 
 ==================
 Groups and alternations own field constraints in source order
@@ -52,18 +61,27 @@ Groups and alternations own field constraints in source order
 ---
 
 (query
-  (pattern body: (group
-    (pattern body: (node_pattern node: (identifier)))
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern body: (node_pattern node: (identifier))))))
-  (pattern body: (alternation
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern body: (node_pattern node: (identifier))))
-    (field_constraint
-      name: (identifier)
-      pattern: (pattern body: (wildcard))))))
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (identifier))))))
+  (pattern
+    body: (alternation
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (identifier))))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (wildcard))))))
 
 ==================
 Accept unknown nodes and fields without semantic validation
@@ -77,8 +95,11 @@ Accept unknown nodes and fields without semantic validation
       node: (identifier)
       (field_constraint
         name: (identifier)
-        pattern: (pattern body: (node_pattern node: (identifier))))
-      (negated_field name: (identifier)))))
+        pattern: (pattern
+          body: (node_pattern
+            node: (identifier))))
+      (negated_field
+        name: (identifier)))))
 
 ==================
 Accept chained field constraints without semantic validation
@@ -94,18 +115,9 @@ Accept chained field constraints without semantic validation
         name: (identifier)
         pattern: (field_constraint
           name: (identifier)
-          pattern: (pattern body: (node_pattern node: (identifier))))))))
-
-==================
-Accept a call-only group in a top-level field without semantic validation
-==================
-field: ((#p?))
----
-
-(query
-  (field_constraint
-    name: (identifier)
-    pattern: (pattern body: (group (predicate name: (identifier))))))
+          pattern: (pattern
+            body: (node_pattern
+              node: (identifier))))))))
 
 ==================
 Chained fields retain separators and postfix ranges
@@ -130,6 +142,21 @@ left: right: (_)+ @x
 0:18 - 0:20           capture: capture
 0:18 - 0:19             "@"
 0:19 - 0:20             name: identifier `x`
+
+==================
+Accept a call-only group in a top-level field without semantic validation
+==================
+field: ((#p?))
+---
+
+(query
+  (field_constraint
+    name: (identifier)
+    pattern: (pattern
+      body: (group
+        (predicate
+          name: (identifier))))))
+
 ==================
 Reject call as a field target
 :error

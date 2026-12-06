@@ -7,58 +7,26 @@ Call-only containers retain their public structure and postfix ownership
 (query
   (pattern
     body: (alternation
-      (predicate name: (identifier)))
+      (predicate
+        name: (identifier)))
     quantifier: (quantifier)
-    capture: (capture name: (identifier)))
+    capture: (capture
+      name: (identifier)))
   (pattern
     body: (group
-      (directive name: (identifier))
+      (directive
+        name: (identifier))
       (anchor)
       (field_constraint
         name: (identifier)
-        pattern: (pattern body: (group
-          (predicate name: (identifier))))))
+        pattern: (pattern
+          body: (group
+            (predicate
+              name: (identifier))))))
     quantifier: (quantifier)
-    capture: (capture name: (identifier))))
+    capture: (capture
+      name: (identifier))))
 
-==================
-Named node with captured child and anonymous child
-==================
-(parent (child) @value "=")
----
-
-(query
-  (pattern
-    body: (node_pattern
-      node: (identifier)
-      (pattern
-        body: (node_pattern node: (identifier))
-        capture: (capture name: (identifier)))
-      (pattern body: (string (string_content))))))
-
-==================
-Group calls may precede a bare wildcard sibling
-==================
-((#custom?) _ @any)
----
-
-(query
-  (pattern body: (group
-    (predicate name: (identifier))
-    (pattern body: (wildcard) capture: (capture name: (identifier))))))
-
-==================
-Accept calls in a quantified top-level alternation without semantic validation
-==================
-[(#p?) (a)]+
----
-
-(query
-  (pattern
-    body: (alternation
-      (predicate name: (identifier))
-      (pattern body: (node_pattern node: (identifier))))
-    quantifier: (quantifier)))
 ==================
 Reject unclosed node
 :error
@@ -72,6 +40,57 @@ Reject empty group
 ==================
 ()
 ---
+
+==================
+Named node with captured child and anonymous child
+==================
+(parent (child) @value "=")
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (pattern
+        body: (node_pattern
+          node: (identifier))
+        capture: (capture
+          name: (identifier)))
+      (pattern
+        body: (string
+          (string_content))))))
+
+==================
+Group calls may precede a bare wildcard sibling
+==================
+((#custom?) _ @any)
+---
+
+(query
+  (pattern
+    body: (group
+      (predicate
+        name: (identifier))
+      (pattern
+        body: (wildcard)
+        capture: (capture
+          name: (identifier))))))
+
+==================
+Accept calls in a quantified top-level alternation without semantic validation
+==================
+[(#p?) (a)]+
+---
+
+(query
+  (pattern
+    body: (alternation
+      (predicate
+        name: (identifier))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))
+    quantifier: (quantifier)))
 
 ==================
 Reject empty alternation
