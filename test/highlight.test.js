@@ -178,6 +178,22 @@ function assertCommand(arguments_) {
 
 const finalCaptureCases = [
   {
+    name: "an unfinished call has no node name or pattern delimiters",
+    source: "(#name)\n",
+    captures: [],
+  },
+  {
+    name: "completing the call identifies the predicate and its delimiters",
+    source: "(#name?)\n",
+    captures: [
+      [0, 1, "punctuation.bracket"],
+      [1, 2, "punctuation.special"],
+      [2, 6, "function.call"],
+      [6, 7, "punctuation.special"],
+      [7, 8, "punctuation.bracket"],
+    ],
+  },
+  {
     name: "node fields, both wildcards and capture names",
     source: "(node field: (_) @variable.builtin !type _)\n",
     captures: [

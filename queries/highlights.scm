@@ -1,25 +1,58 @@
-(identifier) @type
+(node_pattern
+  node: (identifier) @type)
 
-(string_content) @string
+(supertype
+  (identifier) @type)
+
+(missing_node
+  type: (identifier) @type)
+
+(string
+  (string_content) @string)
 
 (escape_sequence) @string.escape
 
 (comment) @comment
 
 [
-  "("
-  ")"
-  "["
-  "]"
-] @punctuation.bracket
+  (node_pattern
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (group
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (alternation
+    [
+      "["
+      "]"
+    ] @punctuation.bracket)
+  (predicate
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+  (directive
+    [
+      "("
+      ")"
+    ] @punctuation.bracket)
+]
 
-[
-  "\""
-  ":"
-  "/"
-] @punctuation.delimiter
+(string
+  "\"" @punctuation.delimiter)
 
-"@" @punctuation.special
+(field_constraint
+  ":" @punctuation.delimiter)
+
+(supertype
+  "/" @punctuation.delimiter)
+
+(capture
+  "@" @punctuation.special)
 
 (wildcard) @character.special
 
@@ -38,8 +71,17 @@
   "!" @operator
   name: (identifier) @property)
 
-(capture
-  name: (identifier) @variable)
+(pattern
+  capture: (capture
+    name: (identifier) @variable))
+
+(predicate
+  argument: (capture
+    name: (identifier) @variable))
+
+(directive
+  argument: (capture
+    name: (identifier) @variable))
 
 (predicate
   [

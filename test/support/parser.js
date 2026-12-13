@@ -56,7 +56,7 @@ function applyEdits(source, edits) {
   return bytes;
 }
 
-// Replay edit prefixes because the CLI returns only the final CST.
+// The CLI returns only the final CST.
 function parse(source, edits = []) {
   const directory = mkdtempSync(join(runner.directory, "input-"));
   try {
