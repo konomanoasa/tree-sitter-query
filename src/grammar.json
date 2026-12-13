@@ -1240,13 +1240,6 @@
         }
       ]
     },
-    "_string_line_break": {
-      "type": "IMMEDIATE_TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "\\n"
-      }
-    },
     "_unmatchable": {
       "type": "TOKEN",
       "content": {
@@ -1314,10 +1307,6 @@
           }
         ]
       }
-    },
-    "comment": {
-      "type": "PATTERN",
-      "value": ";[^\\r\\n]*(\\r+[^\\r\\n]+)*"
     }
   },
   "extras": [
@@ -1332,7 +1321,20 @@
   ],
   "conflicts": [],
   "precedences": [],
-  "externals": [],
+  "externals": [
+    {
+      "type": "SYMBOL",
+      "name": "comment"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_string_line_break"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_error_sentinel"
+    }
+  ],
   "inline": [],
   "supertypes": [],
   "reserved": {}

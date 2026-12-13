@@ -7,7 +7,7 @@ import {
   parse,
 } from "./support/parser.js";
 
-const cases = [
+const encodingEdits = [
   {
     name: "UTF-8 string",
     initial: '(#custom? "日\\"本")',
@@ -30,75 +30,9 @@ const cases = [
     expected: "﻿(node)\n",
     valid: true,
   },
-  {
-    name: "node name",
-    initial: "(node)",
-    edit: {
-      byte: 1,
-      deleteBytes: 4,
-      insert: "_",
-    },
-    expected: "(_)",
-    valid: true,
-  },
-  {
-    name: "top-level field chain",
-    initial: "field: (node) @x",
-    edit: {
-      byte: 7,
-      deleteBytes: 0,
-      insert: "inner: ",
-    },
-    expected: "field: inner: (node) @x",
-    valid: true,
-  },
-  {
-    name: "group field constraint",
-    initial: "((node) (child))",
-    edit: {
-      byte: 8,
-      deleteBytes: 0,
-      insert: "field: ",
-    },
-    expected: "((node) field: (child))",
-    valid: true,
-  },
-  {
-    name: "alternant field constraint",
-    initial: "[(node) (child)]",
-    edit: {
-      byte: 8,
-      deleteBytes: 0,
-      insert: "field: ",
-    },
-    expected: "[(node) field: (child)]",
-    valid: true,
-  },
-  {
-    name: "carriage return inside a comment",
-    initial: ";a b\n(_)",
-    edit: {
-      byte: 2,
-      deleteBytes: 1,
-      insert: "\r",
-    },
-    expected: ";a\rb\n(_)",
-    valid: true,
-  },
-  {
-    name: "string content",
-    initial: '((node) (#custom? "text"))',
-    edit: {
-      byte: 22,
-      deleteBytes: 1,
-      insert: "",
-    },
-    expected: '((node) (#custom? "tex"))',
-    valid: true,
-  },
 ];
 
-for (const entry of cases) {
+for (const entry of encodingEdits) {
   test(`query: edits and restores ${entry.name}`, () => {
     assertEditRoundTrip(entry);
   });

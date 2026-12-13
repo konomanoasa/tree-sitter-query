@@ -2,7 +2,7 @@
   "targets": [
     {
       "target_name": "tree_sitter_query_binding",
-      "sources": ["bindings/node/binding.cc", "src/parser.c"],
+      "sources": ["bindings/node/binding.cc", "src/parser.c", "src/scanner.c"],
       "include_dirs": ["src"],
       "dependencies": [
         "<!(node -p \"require('node-addon-api').targets\"):node_addon_api_except"

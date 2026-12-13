@@ -52,6 +52,7 @@ const call = ($, marker) =>
 
 export default grammar({
   name: "query",
+  externals: ($) => [$.comment, $._string_line_break, $._error_sentinel],
   extras: ($) => [/[ \t\r\n\v\f]/, $.comment],
   rules: {
     query: ($) => optional($._members),
@@ -176,13 +177,10 @@ export default grammar({
         repeat(choice($.string_content, $.escape_sequence)),
         choice(token.immediate('"'), seq($._string_line_break, $._unmatchable)),
       ),
-    _string_line_break: () => token.immediate(/\n/),
     _unmatchable: () => token(seq("\\", /[^\s\S]/)),
     string_content: () =>
       token.immediate(prec(1, repeat1(choice(/[^"\\\n]+/, "\0")))),
     escape_sequence: () =>
       token.immediate(seq("\\", choice(/.|\n/, prec(1, "\0")))),
-
-    comment: () => /;[^\r\n]*(\r+[^\r\n]+)*/,
   },
 });

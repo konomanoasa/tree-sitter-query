@@ -8,6 +8,6 @@ fn main() {
   println!("cargo::rerun-if-changed=src");
   build
     .include("src")
-    .file("src/parser.c")
+    .files(["src/parser.c", "src/scanner.c"])
     .compile("tree-sitter-query");
 }

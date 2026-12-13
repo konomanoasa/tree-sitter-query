@@ -72,5 +72,6 @@ cache-keys = [
     { file = "queries/*.scm" },
     { file = "setup.py" },
     { file = "src/*.c" },
+    { file = "src/*.h" },
     { file = "src/tree_sitter/*.h" },
 ]

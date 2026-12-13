@@ -73,6 +73,32 @@ test("query: corpus input reader rejects unsupported conditions and framing", ()
   }
 });
 
+test("query: layout uses C locale whitespace outside strings and comments", () => {
+  for (const [whitespace, valid] of [
+    [" ", true],
+    ["\t", true],
+    ["\n", true],
+    ["\v", true],
+    ["\f", true],
+    ["\r", true],
+    ["\u0085", false],
+    ["\u00a0", false],
+    ["\u1680", false],
+    ["\u2000", false],
+    ["\u200a", false],
+    ["\u200b", false],
+    ["\u2028", false],
+    ["\u2029", false],
+    ["\u202f", false],
+    ["\u205f", false],
+    ["\u3000", false],
+  ]) {
+    const source = `(node)${whitespace}(other)`;
+    const result = parse(source);
+    assert.equal(result.hasError, !valid, JSON.stringify(source));
+  }
+});
+
 test("query: alternation metadata requires at least one member", () => {
   const nodeTypes = JSON.parse(
     readFileSync(join(root, "src", "node-types.json"), "utf8"),

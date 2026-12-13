@@ -37,29 +37,22 @@ test("query: names use C locale characters in every identifier context", () => {
   }
 });
 
-test("query: layout uses C locale whitespace outside strings and comments", () => {
-  for (const [whitespace, valid] of [
-    [" ", true],
-    ["\t", true],
-    ["\n", true],
-    ["\v", true],
-    ["\f", true],
-    ["\r", true],
-    ["\u0085", false],
-    ["\u00a0", false],
-    ["\u1680", false],
-    ["\u2000", false],
-    ["\u200a", false],
-    ["\u200b", false],
-    ["\u2028", false],
-    ["\u2029", false],
-    ["\u202f", false],
-    ["\u205f", false],
-    ["\u3000", false],
+test("query: comment spans retain a final CR unless it starts CRLF", () => {
+  for (const [source, end] of [
+    [";a\r", 3],
+    [";a\r\n", 2],
+    [";a\r\r\n", 3],
   ]) {
-    const source = `(node)${whitespace}(other)`;
-    const result = parse(source);
-    assert.equal(result.hasError, !valid, JSON.stringify(source));
+    const { cst, hasError } = parse(source);
+    assert.equal(hasError, false, cst);
+    assert.match(cst, new RegExp(`^0:0 - 0:${end} +comment `, "m"));
+  }
+});
+
+test("query: rejects NUL in comments before text, EOF or a newline", () => {
+  for (const source of [";a\0b", ";a\0", ";\0\n(_)"]) {
+    const { cst, hasError } = parse(source);
+    assert.equal(hasError, true, cst);
   }
 });
 
@@ -134,7 +127,7 @@ test("query: parses the shipped highlight query as query source", () => {
   assert.equal(result.hasError, false, result.cst);
 });
 
-const cases = [
+const syntaxEdits = [
   {
     name: "predicate prefix changes from hash to dot",
     initial: "(node . (#check?))",
@@ -150,10 +143,91 @@ const cases = [
     valid: true,
   },
   {
+    name: "node name",
+    initial: "(node)",
+    edit: {
+      byte: 1,
+      deleteBytes: 4,
+      insert: "_",
+    },
+    expected: "(_)",
+    valid: true,
+  },
+  {
+    name: "top-level field chain",
+    initial: "field: (node) @x",
+    edit: {
+      byte: 7,
+      deleteBytes: 0,
+      insert: "inner: ",
+    },
+    expected: "field: inner: (node) @x",
+    valid: true,
+  },
+  {
+    name: "group field constraint",
+    initial: "((node) (child))",
+    edit: {
+      byte: 8,
+      deleteBytes: 0,
+      insert: "field: ",
+    },
+    expected: "((node) field: (child))",
+    valid: true,
+  },
+  {
+    name: "alternant field constraint",
+    initial: "[(node) (child)]",
+    edit: {
+      byte: 8,
+      deleteBytes: 0,
+      insert: "field: ",
+    },
+    expected: "[(node) field: (child)]",
+    valid: true,
+  },
+  {
+    name: "final CR becomes the start of CRLF after a comment",
+    initial: ";a\r",
+    edit: { byte: 3, deleteBytes: 0, insert: "\n(_)" },
+    expected: ";a\r\n(_)",
+    valid: true,
+  },
+  {
+    name: "carriage return inside a comment",
+    initial: ";a b\n(_)",
+    edit: {
+      byte: 2,
+      deleteBytes: 1,
+      insert: "\r",
+    },
+    expected: ";a\rb\n(_)",
+    valid: true,
+  },
+  {
+    name: "string content",
+    initial: '((node) (#custom? "text"))',
+    edit: {
+      byte: 22,
+      deleteBytes: 1,
+      insert: "",
+    },
+    expected: '((node) (#custom? "tex"))',
+    valid: true,
+  },
+
+  {
     name: "ASCII capture name replaced by a non-ASCII name",
     initial: "(node) @name",
     edit: { byte: 8, deleteBytes: 4, insert: "é" },
     expected: "(node) @é",
+    valid: false,
+  },
+  {
+    name: "newline separating a comment from a string containing NUL",
+    initial: ';a\n(#custom? "a\0b")',
+    edit: { byte: 2, deleteBytes: 1, insert: "" },
+    expected: ';a(#custom? "a\0b")',
     valid: false,
   },
   {
@@ -435,7 +509,7 @@ const cases = [
   },
 ];
 
-for (const entry of cases) {
+for (const entry of syntaxEdits) {
   test(`query: edits and restores ${entry.name}`, () => {
     assertEditRoundTrip(entry);
   });

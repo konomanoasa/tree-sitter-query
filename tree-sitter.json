@@ -7,6 +7,7 @@
       "scope": "source.query",
       "path": ".",
       "file-types": ["scm"],
+      "external-files": ["src/tokens.h"],
       "highlights": "queries/highlights.scm"
     }
   ],
