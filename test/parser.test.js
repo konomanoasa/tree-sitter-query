@@ -2,8 +2,41 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import language from "@konomanoasa/tree-sitter-query";
+import Parser from "tree-sitter";
 import { root } from "../scripts/tree-sitter.js";
 import { assertEditRoundTrip, parse } from "./support/parser.js";
+
+test("query: comments, strings and escapes reject malformed input and preserve U+FFFD", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  for (const [before, after] of [
+    [";a", "b\n(_)"],
+    ['"a', 'b"'],
+    ['"\\', '"'],
+  ]) {
+    const bytes = Buffer.concat([
+      Buffer.from(before),
+      Buffer.from([0xff]),
+      Buffer.from(after),
+    ]);
+    assert.equal(parse(bytes).hasError, true);
+    const source = `${before}\uFFFD${after}`;
+    assert.equal(parse(source).hasError, false);
+    for (const unit of ["\uD800", "\uDC00"]) {
+      assert.equal(
+        parser.parse(`${before}${unit}${after}`).rootNode.hasError,
+        true,
+      );
+    }
+    const pair = `${before}😀${after}`;
+    const root = parser.parse(pair, null, {
+      bufferSize: before.length + 2,
+    }).rootNode;
+    assert.equal(root.hasError, false);
+    assert.equal(root.toString(), parser.parse(pair).rootNode.toString());
+  }
+});
 
 test("query: names use C locale characters in every identifier context", () => {
   for (const [name, valid] of [
@@ -45,7 +78,7 @@ test("query: comment spans retain a final CR unless it starts CRLF", () => {
   ]) {
     const { cst, hasError } = parse(source);
     assert.equal(hasError, false, cst);
-    assert.match(cst, new RegExp(`^0:0 - 0:${end} +comment `, "m"));
+    assert.match(cst, new RegExp(`^0:0 - 0:${end} +comment$`, "m"));
   }
 });
 

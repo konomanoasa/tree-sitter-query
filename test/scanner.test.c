@@ -38,25 +38,34 @@ static MockLexer source(const char *input, size_t length) {
 }
 
 static void comment_excludes_only_the_final_crlf(void) {
-  const char input[] = " \t;ax\r\r\n";
+  const char input[] = " ;ax\r\r\n";
   MockLexer mock = source(input, sizeof input - 1);
-  const bool valid[TOKEN_COUNT] = {[COMMENT] = true};
+  const bool valid[TOKEN_COUNT] = {
+    [COMMENT_TEXT] = true,
+    [EMPTY_COMMENT] = true
+  };
   assert(tree_sitter_query_external_scanner_scan(NULL, &mock.lexer, valid));
-  assert(mock.lexer.result_symbol == COMMENT);
-  assert(mock.start == 2 && mock.end == 6 && mock.offset == 7);
+  assert(mock.lexer.result_symbol == COMMENT_TEXT);
+  assert(mock.start == 0 && mock.end == 5 && mock.offset == 6);
+  mock = source("\r\n", 2);
+  assert(tree_sitter_query_external_scanner_scan(NULL, &mock.lexer, valid));
+  assert(mock.lexer.result_symbol == EMPTY_COMMENT && mock.end == 0);
 }
 
 static void comment_leaves_nul_unconsumed(void) {
-  MockLexer mock = source(";a\0b", 4);
-  const bool valid[TOKEN_COUNT] = {[COMMENT] = true};
+  MockLexer mock = source("a\0b", 3);
+  const bool valid[TOKEN_COUNT] = {
+    [COMMENT_TEXT] = true,
+    [EMPTY_COMMENT] = true
+  };
   assert(tree_sitter_query_external_scanner_scan(NULL, &mock.lexer, valid));
-  assert(mock.lexer.result_symbol == COMMENT);
-  assert(mock.end == 2 && mock.offset == 2);
+  assert(mock.lexer.result_symbol == COMMENT_TEXT);
+  assert(mock.end == 1 && mock.offset == 1);
 }
 
 static void string_context_disables_comments_and_recognizes_lf(void) {
   const bool valid[TOKEN_COUNT] = {
-    [COMMENT] = true,
+    [COMMENT_MARKER] = true,
     [STRING_LINE_BREAK] = true
   };
   MockLexer text = source(" ;", 2);
@@ -68,14 +77,17 @@ static void string_context_disables_comments_and_recognizes_lf(void) {
 }
 
 static void recovery_skips_lf_and_recognizes_comments(void) {
-  const bool valid[TOKEN_COUNT] =
-    {[COMMENT] = true, [STRING_LINE_BREAK] = true, [ERROR_SENTINEL] = true};
+  const bool valid[TOKEN_COUNT] = {
+    [COMMENT_MARKER] = true,
+    [STRING_LINE_BREAK] = true,
+    [ERROR_SENTINEL] = true
+  };
   MockLexer lf = source("\n)", 2);
   assert(!tree_sitter_query_external_scanner_scan(NULL, &lf.lexer, valid));
   MockLexer comment = source("\n;x", 3);
   assert(tree_sitter_query_external_scanner_scan(NULL, &comment.lexer, valid));
-  assert(comment.lexer.result_symbol == COMMENT);
-  assert(comment.start == 1 && comment.end == 3);
+  assert(comment.lexer.result_symbol == COMMENT_MARKER);
+  assert(comment.start == 1 && comment.end == 2 && comment.offset == 2);
 }
 
 int main(void) {

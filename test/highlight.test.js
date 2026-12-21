@@ -363,6 +363,14 @@ const finalCaptureCases = [
     ],
   },
   {
+    name: "empty comment and a second semicolon in the body",
+    source: ";\n;; x\n",
+    captures: [
+      [0, 1, "comment"],
+      [2, 6, "comment"],
+    ],
+  },
+  {
     name: "directive markers and dotted arguments",
     source: '(.set! injection.language "query") ; @ignored\n',
     captures: [

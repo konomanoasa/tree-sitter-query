@@ -24,5 +24,5 @@ fn parses_source_and_exposes_node_types_and_highlights() {
       comments.push(capture.node.utf8_text(source.as_bytes()).unwrap());
     }
   }
-  assert_eq!(comments, ["; hello"]);
+  assert_eq!(comments, [";", " hello"]);
 }

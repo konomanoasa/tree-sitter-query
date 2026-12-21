@@ -103,10 +103,12 @@ Typed missing nodes leave subsequent field names in their constraints
     body: (node_pattern
       node: (missing_node
         type: (identifier))
-      (comment)
+      (comment
+        (comment_text))
       (field_constraint
         name: (identifier)
-        (comment)
+        (comment
+          (comment_text))
         pattern: (pattern
           body: (node_pattern
             node: (wildcard)))))))

@@ -12,7 +12,10 @@
 
 (escape_sequence) @string.escape
 
-(comment) @comment
+[
+  ";"
+  (comment_text)
+] @comment
 
 [
   (node_pattern

@@ -9,6 +9,13 @@ import {
 
 const encodingEdits = [
   {
+    name: "comment text before CRLF",
+    initial: ";\r\n(_)",
+    edit: { byte: 1, deleteBytes: 0, insert: " ;日" },
+    expected: "; ;日\r\n(_)",
+    valid: true,
+  },
+  {
     name: "UTF-8 string",
     initial: '(#custom? "日\\"本")',
     edit: {
