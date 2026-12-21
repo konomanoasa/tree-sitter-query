@@ -1,5 +1,5 @@
 NAME := tree-sitter-query
-VERSION := 0.7.1
+VERSION := 0.8.0
 DESCRIPTION := Tree-sitter grammar for Tree-sitter Query.
 HOMEPAGE_URL := https://github.com/konomanoasa/tree-sitter-query
 
