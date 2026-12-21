@@ -56,7 +56,6 @@ function applyEdits(source, edits) {
   return bytes;
 }
 
-// The CLI returns only the final CST.
 function parse(source, edits = []) {
   const directory = mkdtempSync(join(runner.directory, "input-"));
   try {

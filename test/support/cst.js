@@ -17,7 +17,6 @@ function parseTrees(stdout, path) {
   return parsed;
 }
 
-// CLI status misses hidden missing tokens.
 function parseCst(cst, source) {
   const rootRange =
     /^[0-9]+:[0-9]+ +- +([0-9]+):([0-9]+) +(•?)(query|ERROR)( |\n|$)/.exec(cst);

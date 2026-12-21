@@ -6,7 +6,7 @@
 [![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-query)](https://pypi.org/project/konomanoasa-tree-sitter-query/)
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
-Tree-sitter Query Language.
+the Tree-sitter 0.27.3 query language.
 
 ## Installation
 
