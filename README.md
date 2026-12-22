@@ -1,10 +1,10 @@
 # tree-sitter-query
 
 [![CI](https://github.com/konomanoasa/tree-sitter-query/actions/workflows/ci.yaml/badge.svg)](https://github.com/konomanoasa/tree-sitter-query/actions/workflows/ci.yaml)
-[![crates.io](https://img.shields.io/crates/v/konomanoasa-tree-sitter-query)](https://crates.io/crates/konomanoasa-tree-sitter-query)
-[![Go Reference](https://pkg.go.dev/badge/github.com/konomanoasa/tree-sitter-query/bindings/go.svg)](https://pkg.go.dev/github.com/konomanoasa/tree-sitter-query/bindings/go)
-[![npm](https://img.shields.io/npm/v/@konomanoasa/tree-sitter-query)](https://www.npmjs.com/package/@konomanoasa/tree-sitter-query)
-[![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-query)](https://pypi.org/project/konomanoasa-tree-sitter-query/)
+[![crates.io](https://img.shields.io/crates/v/konomanoasa-tree-sitter-query?color=ea7233)](https://crates.io/crates/konomanoasa-tree-sitter-query)
+[![Go Reference](https://img.shields.io/badge/go-reference-ea7233)](https://pkg.go.dev/github.com/konomanoasa/tree-sitter-query/bindings/go)
+[![npm](https://img.shields.io/npm/v/@konomanoasa/tree-sitter-query?color=ea7233)](https://www.npmjs.com/package/@konomanoasa/tree-sitter-query)
+[![PyPI](https://img.shields.io/pypi/v/konomanoasa-tree-sitter-query?color=ea7233)](https://pypi.org/project/konomanoasa-tree-sitter-query/)
 
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 the Tree-sitter 0.27.3 query language.
