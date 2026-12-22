@@ -11,6 +11,9 @@ const postfixed = ($, body) =>
 
 const anchored = ($, member) => seq(optional($.anchor), member);
 
+const beforeFirstChild = ($, member) =>
+  seq(optional(alias($._child_anchor, $.anchor)), member);
+
 const fieldConstraint = ($, target) =>
   seq(
     field(
@@ -37,9 +40,6 @@ const subtyped = ($, supertype) =>
     ),
   );
 
-const callOnlyGroupMembers = ($) =>
-  seq($._call_only_group_start, repeat(anchored($, $._call_only_member)));
-
 const call = ($, marker) =>
   seq(
     "(",
@@ -59,9 +59,19 @@ export default grammar({
     $.string_content,
     $.escape_sequence,
     $._string_line_break,
+    $._child_anchor,
     $._error_sentinel,
   ],
   extras: ($) => [/[ \t\r\n\v\f]/, $.comment],
+  inline: ($) => [
+    $._member,
+    $._call,
+    $._call_only_member,
+    $._delimited,
+    $._matching_child_pattern,
+    $._call_only_group_start,
+    $._name,
+  ],
   rules: {
     query: ($) => optional($._members),
     comment: ($) =>
@@ -101,25 +111,29 @@ export default grammar({
               "node",
               choice($.identifier, $.wildcard, $.supertype, $.missing_node),
             ),
-            repeat($._non_matching_child),
             optional(
-              seq(
-                anchored($, $._matching_child_pattern),
-                repeat(
-                  choice(
-                    $._non_matching_child,
-                    anchored($, $._matching_child_pattern),
-                  ),
-                ),
-                optional($.anchor),
+              choice(
+                $._non_matching_children,
+                seq($._children, optional($.anchor)),
               ),
             ),
           ),
         ),
         ")",
       ),
-    _non_matching_child: ($) =>
-      choice(anchored($, $._call_only_member), $.negated_field),
+    _children: ($) =>
+      choice(
+        seq(
+          optional($._non_matching_children),
+          beforeFirstChild($, $._matching_child_pattern),
+        ),
+        seq($._children, choice(anchored($, $._member), $.negated_field)),
+      ),
+    _non_matching_children: ($) =>
+      seq(
+        optional($._non_matching_children),
+        choice(beforeFirstChild($, $._call_only_member), $.negated_field),
+      ),
 
     field_constraint: ($) => fieldConstraint($, $._matching_child_pattern),
     _call_only_field_constraint: ($) =>
@@ -134,35 +148,37 @@ export default grammar({
         "MISSING",
         field(
           "type",
-          choice($._name, $.string, alias($._missing_supertype, $.supertype)),
+          choice($._name, $.string, alias($.missing_supertype, $.supertype)),
         ),
       ),
-    _missing_supertype: ($) => subtyped($, $._name),
+    missing_supertype: ($) => subtyped($, $._name),
 
-    group: ($) =>
-      seq(
-        "(",
-        choice(
-          alias($._group_start_pattern, $.pattern),
-          seq(callOnlyGroupMembers($), anchored($, $._matching_child_pattern)),
-        ),
-        repeat(anchored($, $._member)),
-        ")",
+    group: ($) => seq("(", $._group_members, ")"),
+    _group_members: ($) =>
+      choice(
+        alias($._group_start_pattern, $.pattern),
+        seq($._call_only_group_members, anchored($, $._matching_child_pattern)),
+        seq($._group_members, anchored($, $._member)),
       ),
     _group_start_pattern: ($) => postfixed($, choice($._delimited, $.string)),
-    _call_only_group: ($) => seq("(", callOnlyGroupMembers($), ")"),
+    _call_only_group: ($) => seq("(", $._call_only_group_members, ")"),
+    _call_only_group_members: ($) =>
+      choice(
+        $._call_only_group_start,
+        seq($._call_only_group_members, anchored($, $._call_only_member)),
+      ),
     _call_only_group_start: ($) =>
       choice($._call, alias($._call_only_pattern, $.pattern)),
 
-    alternation: ($) =>
-      seq(
-        "[",
-        repeat($._call_only_member),
-        $._matching_child_pattern,
-        repeat($._member),
-        "]",
+    alternation: ($) => seq("[", $._alternatives, "]"),
+    _alternatives: ($) =>
+      choice(
+        seq(optional($._call_only_alternatives), $._matching_child_pattern),
+        seq($._alternatives, $._member),
       ),
-    _call_only_alternation: ($) => seq("[", repeat1($._call_only_member), "]"),
+    _call_only_alternation: ($) => seq("[", $._call_only_alternatives, "]"),
+    _call_only_alternatives: ($) =>
+      seq(optional($._call_only_alternatives), $._call_only_member),
 
     quantifier: () => token(choice("+", "*", "?")),
     anchor: () => /\./,

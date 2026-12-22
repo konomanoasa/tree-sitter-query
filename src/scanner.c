@@ -1,6 +1,10 @@
 #include "tree_sitter/parser.h"
 #include "tokens.h"
 
+static bool is_layout(int32_t c) {
+  return c == ' ' || (c >= '\t' && c <= '\r');
+}
+
 static bool take_scalar(TSLexer *lexer) {
   int32_t first = lexer->lookahead;
   if (first < 0) return false;
@@ -9,6 +13,20 @@ static bool take_scalar(TSLexer *lexer) {
   int32_t low = lexer->lookahead;
   if (first > 0xdbff || low < 0xdc00 || low > 0xdfff) return false;
   lexer->advance(lexer, false);
+  return true;
+}
+
+static bool scan_child_anchor(TSLexer *lexer) {
+  lexer->advance(lexer, false);
+  lexer->mark_end(lexer);
+  for (;;) {
+    while (is_layout(lexer->lookahead)) lexer->advance(lexer, false);
+    if (lexer->lookahead != ';') break;
+    while (lexer->lookahead != '\n' && lexer->lookahead != '\0')
+      if (!take_scalar(lexer)) return false;
+  }
+  if (lexer->lookahead == ')') return false;
+  lexer->result_symbol = CHILD_ANCHOR;
   return true;
 }
 
@@ -81,11 +99,13 @@ bool tree_sitter_query_external_scanner_scan(
     lexer->result_symbol = STRING_CONTENT;
     return consumed;
   }
-  while (
-    lexer->lookahead == ' ' ||
-    (lexer->lookahead >= '\t' && lexer->lookahead <= '\r')
+  while (is_layout(lexer->lookahead)) lexer->advance(lexer, true);
+  if (
+    lexer->lookahead == '.' &&
+    valid_symbols[CHILD_ANCHOR] &&
+    !valid_symbols[ERROR_SENTINEL]
   )
-    lexer->advance(lexer, true);
+    return scan_child_anchor(lexer);
   if (!valid_symbols[COMMENT_MARKER] || lexer->lookahead != ';') return false;
   lexer->result_symbol = COMMENT_MARKER;
   lexer->advance(lexer, false);

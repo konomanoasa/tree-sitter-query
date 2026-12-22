@@ -7,8 +7,7 @@
 (missing_node
   type: (identifier) @type)
 
-(string
-  (string_content) @string)
+(string_content) @string
 
 (escape_sequence) @string.escape
 

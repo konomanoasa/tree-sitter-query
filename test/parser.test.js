@@ -12,6 +12,7 @@ test("query: comments, strings and escapes reject malformed input and preserve U
   parser.setLanguage(language);
   for (const [before, after] of [
     [";a", "b\n(_)"],
+    ["(a . ;x", ")\n (b))"],
     ['"a', 'b"'],
     ['"\\', '"'],
   ]) {
@@ -95,6 +96,8 @@ test("query: completes recovery for long sequences of invalid trailing anchors",
     const result = parse(unit.repeat(repetitionCount));
     assert.equal(result.hasError, true, unit);
   }
+  const nested = parse(`(parent\n${"(node .)\n".repeat(10_000)})\n`);
+  assert.equal(nested.hasError, true, "inside a node pattern");
 });
 
 test("query: trailing anchors require a matching child in the same node pattern", () => {
@@ -373,6 +376,20 @@ const syntaxEdits = [
       insert: ". ",
     },
     expected: "(node . (#check?))",
+    valid: true,
+  },
+  {
+    name: "first child after an anchor and a comment",
+    initial: "(a . ;)\n (b))",
+    edit: { byte: 9, deleteBytes: 3, insert: "" },
+    expected: "(a . ;)\n )",
+    valid: false,
+  },
+  {
+    name: "leading anchor becomes a sibling anchor before a comment",
+    initial: "(a . ;)\n (b))",
+    edit: { byte: 3, deleteBytes: 0, insert: "(c) " },
+    expected: "(a (c) . ;)\n (b))",
     valid: true,
   },
   {

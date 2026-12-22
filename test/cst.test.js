@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import language from "@konomanoasa/tree-sitter-query";
+import Parser from "tree-sitter";
 import { root } from "../scripts/tree-sitter.js";
 import { parseCst, parseTrees } from "./support/cst.js";
 import { parse } from "./support/parser.js";
@@ -114,6 +116,37 @@ test("query: alternation metadata requires at least one member", () => {
       { type: "predicate", named: true },
     ],
   });
+});
+
+test("query: field lookups return direct children but not the fields of nested nodes", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  for (const { source, type, fields } of [
+    {
+      source: "(MISSING expression/name)",
+      type: "missing_node",
+      fields: { type: "expression/name", supertype: null, subtype: null },
+    },
+    {
+      source: "(MISSING expression/name)",
+      type: "supertype",
+      fields: { supertype: "expression", subtype: "name" },
+    },
+    {
+      source: "((node)+ @name)",
+      type: "group",
+      fields: { body: null, quantifier: null, capture: null },
+    },
+  ]) {
+    const [node] = parser.parse(source).rootNode.descendantsOfType(type);
+    for (const [field, expected] of Object.entries(fields)) {
+      assert.equal(
+        node.childForFieldName(field)?.text ?? null,
+        expected,
+        `${source}: ${type}.${field}`,
+      );
+    }
+  }
 });
 
 test("query: CST output separates repeated parses without consuming source display lines", () => {

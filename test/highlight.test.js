@@ -396,6 +396,13 @@ for (const { name, source, captures } of finalCaptureCases) {
   });
 }
 
+test("query: string content keeps its capture when the closing delimiters are missing", () => {
+  const source = '((node) (#eq? "unfinished\n';
+  const actual = highlight("source.query", source);
+  const content = actual.slice(source.indexOf("unfinished"));
+  assert.deepEqual(content, Array("unfinished".length).fill("string"));
+});
+
 test("query: invalid and incomplete source keeps its text without diagnostic captures", () => {
   for (const source of ["(ERROR) @\n", '((node) (#eq? "unfinished\n', ")]\n"]) {
     const actual = highlight("source.query", source);
