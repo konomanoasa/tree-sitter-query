@@ -115,18 +115,22 @@ function compileConsumer(directory, { prefix, lib, pc }) {
 }
 
 for (const build of windows ? ["CMake"] : ["CMake", "Make"]) {
-  test(`a C consumer uses the grammar and highlights installed by ${build} from the npm archive`, () => {
+  test(`a C consumer uses the query grammar and highlights installed by ${build} from the npm archive`, () => {
     using scratch = mkdtempDisposableSync(join(tmpdir(), "c-dist-"));
     const directory = scratch.path;
     const installed = installGrammar(build, directory);
     const binary = compileConsumer(directory, installed);
-    const highlights = readFileSync(
-      join(installed.prefix, "share/tree-sitter/queries/query/highlights.scm"),
-      "utf8",
+    const highlights = configuration.grammars.map(({ name }) =>
+      join(
+        installed.prefix,
+        "share/tree-sitter/queries",
+        name,
+        "highlights.scm",
+      ),
     );
     assert.equal(
-      run(binary, [highlights], directory).trim(),
-      "Parsed a query and captured its comment.",
+      run(binary, highlights, directory).trim(),
+      "Parsed query and captured comment.",
     );
   });
 }
