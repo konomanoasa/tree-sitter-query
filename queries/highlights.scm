@@ -16,33 +16,13 @@
   (comment_text)
 ] @comment
 
-[
-  (node_pattern
-    [
-      "("
-      ")"
-    ] @punctuation.bracket)
-  (group
-    [
-      "("
-      ")"
-    ] @punctuation.bracket)
-  (alternation
-    [
-      "["
-      "]"
-    ] @punctuation.bracket)
-  (predicate
-    [
-      "("
-      ")"
-    ] @punctuation.bracket)
-  (directive
-    [
-      "("
-      ")"
-    ] @punctuation.bracket)
-]
+(_
+  [
+    "("
+    ")"
+    "["
+    "]"
+  ] @punctuation.bracket)
 
 (string
   "\"" @punctuation.delimiter)
@@ -79,32 +59,28 @@
   capture: (capture
     name: (identifier) @variable))
 
-(predicate
+(_
   argument: (capture
     name: (identifier) @variable))
 
-(directive
-  argument: (capture
-    name: (identifier) @variable))
-
-(predicate
+(_
   [
     "#"
     "."
-  ] @punctuation.special
-  name: (identifier) @function.call
+  ] @punctuation.special)
+
+(_
+  [
+    "#"
+    "."
+  ]
+  name: (identifier) @function.call)
+
+(predicate
   "?" @punctuation.special)
 
 (directive
-  [
-    "#"
-    "."
-  ] @punctuation.special
-  name: (identifier) @function.call
   "!" @punctuation.special)
 
-(predicate
-  argument: (identifier) @string)
-
-(directive
+(_
   argument: (identifier) @string)

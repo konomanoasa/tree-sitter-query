@@ -43,7 +43,7 @@ for (const file of readdirSync(corpusDirectory).sort()) {
   );
   for (const { name, source } of entries) {
     test(`query: corpus source coverage and fresh determinism: ${file}: ${name}`, () => {
-      parse(source);
+      assert.equal(parse(source).hasError, false, source);
     });
   }
 }

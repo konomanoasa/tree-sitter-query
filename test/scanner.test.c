@@ -123,6 +123,20 @@ static void string_context_disables_comments_and_recognizes_lf(void) {
   assert(lf.lexer.result_symbol == UNESCAPED_LINE_FEED && lf.offset == 1);
 }
 
+static void postfix_lookahead_leaves_comments_outside_the_boundary(void) {
+  const bool valid[TOKEN_COUNT] = {
+    [PATTERN_END] = true,
+    [POSTFIX_START] = true
+  };
+  const char input[] = " ;x\n ;y\r\n @x";
+  MockLexer postfix = source(input, sizeof input - 1);
+  assert(tree_sitter_query_external_scanner_scan(NULL, &postfix.lexer, valid));
+  assert(postfix.lexer.result_symbol == POSTFIX_START && postfix.end == 0);
+  MockLexer next = source(";x\n(b)", 6);
+  assert(tree_sitter_query_external_scanner_scan(NULL, &next.lexer, valid));
+  assert(next.lexer.result_symbol == PATTERN_END && next.end == 0);
+}
+
 static void child_anchor_excludes_layout_and_comments_from_its_range(void) {
   const bool valid[TOKEN_COUNT] = {
     [CHILD_ANCHOR] = true,
@@ -194,6 +208,7 @@ int main(void) {
   comment_excludes_only_the_final_crlf();
   comment_leaves_nul_unconsumed();
   string_context_disables_comments_and_recognizes_lf();
+  postfix_lookahead_leaves_comments_outside_the_boundary();
   child_anchor_excludes_layout_and_comments_from_its_range();
   trailing_anchor_depends_on_closure_and_preceding_children();
   recovery_recognizes_comments_without_scanning_child_anchors();

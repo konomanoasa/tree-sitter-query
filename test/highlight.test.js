@@ -188,9 +188,39 @@ const finalCaptureCases = [
     ],
   },
   {
-    name: "an unfinished call has no node name or pattern delimiters",
-    source: "(#name)\n",
-    captures: [],
+    name: "an unmarked call retains its prefix, name and arguments",
+    source: "(#name @x key)\n",
+    captures: [
+      [0, 1, "punctuation.bracket"],
+      [1, 2, "punctuation.special"],
+      [2, 6, "function.call"],
+      [7, 8, "punctuation.special"],
+      [8, 9, "variable"],
+      [10, 13, "string"],
+      [13, 14, "punctuation.bracket"],
+    ],
+  },
+  {
+    name: "a misplaced anchor and the following empty pattern retain their leaves",
+    source: "(node .) () ]\n",
+    captures: [
+      [0, 1, "punctuation.bracket"],
+      [1, 5, "type"],
+      [6, 7, "operator"],
+      [7, 8, "punctuation.bracket"],
+      [9, 10, "punctuation.bracket"],
+      [10, 11, "punctuation.bracket"],
+    ],
+  },
+  {
+    name: "an invalid predicate name leaves the prefix and marker intact",
+    source: "(#é?)\n",
+    captures: [
+      [0, 1, "punctuation.bracket"],
+      [1, 2, "punctuation.special"],
+      [4, 5, "punctuation.special"],
+      [5, 6, "punctuation.bracket"],
+    ],
   },
   {
     name: "completing the call identifies the predicate and its delimiters",

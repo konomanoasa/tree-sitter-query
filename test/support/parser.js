@@ -106,10 +106,9 @@ function assertIncrementalEqualsFresh(initial, edits, source, valid) {
     assert.equal(incremental.valid, valid, description);
   }
   assert.deepEqual(incremental.issues, fresh.issues, description);
-  if (!fresh.hasError) {
-    assert.equal(incremental.hasError, false, description);
-    assert.equal(incremental.cst, fresh.cst, description);
-  }
+  assert.equal(fresh.hasError, false, description);
+  assert.equal(incremental.hasError, false, description);
+  assert.equal(incremental.cst, fresh.cst, description);
 }
 
 function assertEditRoundTrip({ initial, edit, expected, valid }) {

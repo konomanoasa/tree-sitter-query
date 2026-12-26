@@ -198,6 +198,13 @@ bool tree_sitter_query_external_scanner_scan(
 ) {
   (void)payload;
   if (!valid_symbols[ERROR_SENTINEL]) {
+    if (valid_symbols[PATTERN_END]) {
+      lexer->mark_end(lexer);
+      skip_trivia(lexer);
+      int32_t c = lexer->lookahead;
+      bool postfix = c == '@' || c == '?' || c == '+' || c == '*';
+      return emit(lexer, postfix ? POSTFIX_START : PATTERN_END);
+    }
     if (valid_symbols[COMMENT_END]) return scan_text(lexer, true);
     if (valid_symbols[STRING_CONTENT]) return scan_text(lexer, false);
     if (valid_symbols[CALL_NAME_BOUNDARY] || valid_symbols[MARKER_BOUNDARY])

@@ -26,13 +26,15 @@ const invalidText = ($) =>
   choice(issue($, "invalid_encoding"), issue($, "invalid_character"));
 
 const postfixed = ($, body) =>
-  prec.right(
-    seq(
-      field("body", body),
-      repeat(
+  seq(
+    field("body", body),
+    repeat(
+      seq(
+        $._postfix_start,
         choice(field("capture", $.capture), field("quantifier", $.quantifier)),
       ),
     ),
+    $._pattern_end,
   );
 
 const fieldName = ($) =>
@@ -123,6 +125,8 @@ export default grammar({
     $._bracket_boundary,
     $._child_anchor,
     $._end,
+    $._postfix_start,
+    $._pattern_end,
     $._field_boundary,
     $._negation_boundary,
     $._capture_boundary,

@@ -80,6 +80,50 @@ test("query: closing and filling a field updates co-located issues in order", ()
   }
 });
 
+test("query: edits after comments attach postfixes to the preceding pattern", () => {
+  for (const gap of [";x\n", " ;x\n ;y\r\n "]) {
+    const initial = `(a)${gap}(b)`;
+    const byte = Buffer.byteLength(initial) - 3;
+    for (const insert of ["+", "@x "]) {
+      assertEditRoundTrip({
+        initial,
+        edit: { byte, deleteBytes: 0, insert },
+        expected: `(a)${gap}${insert}(b)`,
+        valid: true,
+      });
+    }
+  }
+});
+
+test("query: changing a comment terminator exposes and hides the next postfix", () => {
+  assertEditRoundTrip({
+    initial: "(a);x ;y\n@x (b)",
+    edit: { byte: 8, deleteBytes: 1, insert: "" },
+    expected: "(a);x ;y@x (b)",
+    valid: true,
+  });
+});
+
+test("query: pending anchor changes outcome and keeps the next pattern", () => {
+  const initial = "(node .";
+  const edits = [];
+  for (const [insert, expected, reasons] of [
+    [") (next)", "(node .) (next)", ["invalid_trailing_anchor"]],
+    [" (x)", "(node . (x)) (next)", []],
+    ["", "(node .) (next)", ["invalid_trailing_anchor"]],
+  ]) {
+    edits.push({ byte: 7, deleteBytes: insert ? 0 : 4, insert });
+    assert.equal(applyEdits(initial, edits).toString(), expected);
+    const parsed = parse(initial, edits);
+    assert.deepEqual(parsed, parse(expected));
+    assert.deepEqual(
+      parsed.issues.map((issue) => issue.reason),
+      reasons,
+    );
+    assert.match(parsed.cst, /node: identifier `next`/);
+  }
+});
+
 for (const entry of encodingEdits) {
   test(`query: edits and restores ${entry.name}`, () => {
     assertEditRoundTrip(entry);
