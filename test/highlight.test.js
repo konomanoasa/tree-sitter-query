@@ -178,6 +178,16 @@ function assertCommand(arguments_) {
 
 const finalCaptureCases = [
   {
+    name: "a negated field keeps its operator without a field name",
+    source: "(node !)\n",
+    captures: [
+      [0, 1, "punctuation.bracket"],
+      [1, 5, "type"],
+      [6, 7, "operator"],
+      [7, 8, "punctuation.bracket"],
+    ],
+  },
+  {
     name: "an unfinished call has no node name or pattern delimiters",
     source: "(#name)\n",
     captures: [],

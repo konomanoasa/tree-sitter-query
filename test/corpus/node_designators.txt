@@ -408,65 +408,195 @@ __ @x
 0:4 - 0:5         name: identifier `x`
 
 ==================
-Reject bare wildcard opening a group
-:error
+Capture after a node wildcard has no child to attach to
 ==================
 (_ @x)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (wildcard)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_capture
+            (capture
+              name: (identifier))))))))
+
 ==================
-Reject quantified bare wildcard opening a group
-:error
+Quantifier after a node wildcard leaves the child intact
 ==================
 (_+ _)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (wildcard)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_quantifier
+            (quantifier))))
+      (pattern
+        body: (wildcard)))))
+
 ==================
-Reject child after untyped MISSING
-:error
+Child after untyped MISSING retains its parent
 ==================
 (MISSING (_))
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_node_type))))
+      (pattern
+        body: (node_pattern
+          node: (wildcard))))))
+
 ==================
-Reject field after untyped MISSING
-:error
+Field after untyped MISSING retains its target
 ==================
 (MISSING field: (_))
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_node_type))))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard)))))))
+
 ==================
-Reject wildcard field after untyped MISSING
-:error
+Colon after the underscore type leaves the next child intact
 ==================
 (MISSING _: (_))
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (identifier))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_symbol)))
+      (pattern
+        body: (node_pattern
+          node: (wildcard))))))
+
 ==================
-Reject untyped MISSING as supertype
-:error
+Missing marker cannot supply a supertype name
 ==================
 (MISSING/node)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (supertype
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_supertype_name)))
+          subtype: (identifier))))))
+
 ==================
-Reject space before supertype separator
-:error
+Detached slash preserves both parts of a supertype
 ==================
 (node /subtype)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        issue: (syntax_issue
+          (invalid_syntax
+            (detached_supertype_separator)))
+        subtype: (identifier)))))
+
 ==================
-Reject space after supertype separator
-:error
+Space separates a name from the subtype position
 ==================
 (node/ subtype)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_subtype))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (detached_identifier
+            (identifier)))))))
+
 ==================
-Reject comment before missing node subtype
-:error
+Comment separates a name from a missing node subtype
 ==================
 (MISSING node/; comment
 subtype)
 ---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        type: (supertype
+          supertype: (identifier)
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_subtype)))))
+      (comment
+        (comment_text))
+      issue: (syntax_issue
+        (invalid_syntax
+          (detached_identifier
+            (identifier)))))))
+
+==================
+Closing parenthesis confirms a missing subtype
+==================
+(expression/)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_subtype)))))))
+
+==================
+Subtype and closing parenthesis can both be completed at EOF
+==================
+(x/
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        issue: (syntax_issue
+          (incomplete_syntax
+            (missing_subtype))))
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_closing_parenthesis))))))

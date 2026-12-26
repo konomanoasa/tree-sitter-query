@@ -39,6 +39,47 @@ const encodingEdits = [
   },
 ];
 
+test("query: closing and filling a field updates co-located issues in order", () => {
+  const initial = "(call name:";
+  const field = {
+    start: "0:11",
+    end: "0:11",
+    outcome: "incomplete_syntax",
+    reason: "missing_field_pattern",
+  };
+  const missing = [field, { ...field, reason: "missing_closing_parenthesis" }];
+  const invalid = [{ ...field, outcome: "invalid_syntax" }];
+  const edits = [];
+  for (const { edit, expected, issues } of [
+    {
+      edit: { byte: 11, deleteBytes: 0, insert: ")" },
+      expected: "(call name:)",
+      issues: invalid,
+    },
+    {
+      edit: { byte: 11, deleteBytes: 0, insert: " (_)" },
+      expected: "(call name: (_))",
+      issues: [],
+    },
+    {
+      edit: { byte: 11, deleteBytes: 4, insert: "" },
+      expected: "(call name:)",
+      issues: invalid,
+    },
+    {
+      edit: { byte: 11, deleteBytes: 1, insert: "" },
+      expected: initial,
+      issues: missing,
+    },
+  ]) {
+    edits.push(edit);
+    assert.equal(applyEdits(initial, edits).toString(), expected);
+    const incremental = parse(initial, edits);
+    assert.deepEqual(incremental.issues, issues, expected);
+    assert.deepEqual(incremental, parse(expected), expected);
+  }
+});
+
 for (const entry of encodingEdits) {
   test(`query: edits and restores ${entry.name}`, () => {
     assertEditRoundTrip(entry);
@@ -86,7 +127,7 @@ test("query: fixed-seed generated histories match fresh parses and restore valid
     return state % maximum;
   };
   for (const initial of inputs) {
-    assert.equal(parse(initial).hasError, false);
+    assert.equal(parse(initial).valid, true);
     for (let history = 0; history < historiesPerInput; history++) {
       let source = initial;
       const edits = [];

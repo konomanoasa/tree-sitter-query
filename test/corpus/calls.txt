@@ -172,50 +172,140 @@ Dot-prefixed directive owns its anonymous prefix and literal arguments
 0:17 - 0:18       ")"
 
 ==================
-Reject call without marker
-:error
+Hash call lacks a marker
 ==================
 (#name)
 ---
 
+(query
+  (call
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_call_marker)))))
+
 ==================
-Reject dot-prefixed call without marker
-:error
+Dot call lacks a marker
 ==================
 (.name)
 ---
 
+(query
+  (call
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_call_marker)))))
+
 ==================
-Reject space after dot call prefix
-:error
+Space after dot prefix retains the predicate
 ==================
 (. name?)
 ---
 
+(query
+  (predicate
+    issue: (syntax_issue
+      (invalid_syntax
+        (unexpected_call_spacing)))
+    name: (identifier)))
+
 ==================
-Reject space after call prefix
-:error
+Space after hash prefix retains the predicate
 ==================
 (# name?)
 ---
 
+(query
+  (predicate
+    issue: (syntax_issue
+      (invalid_syntax
+        (unexpected_call_spacing)))
+    name: (identifier)))
+
 ==================
-Reject space before call marker
-:error
+Space before marker retains the predicate
 ==================
 (#name ?)
 ---
 
+(query
+  (predicate
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (unexpected_call_spacing)))))
+
 ==================
-Reject capture on predicate
-:error
+Detached capture follows a predicate
 ==================
 (#name?) @capture
 ---
 
+(query
+  (predicate
+    name: (identifier))
+  issue: (syntax_issue
+    (invalid_syntax
+      (misplaced_capture
+        (capture
+          name: (identifier))))))
+
 ==================
-Reject quantifier on directive
-:error
+Detached quantifier follows a directive
 ==================
 (#name!)?
 ---
+
+(query
+  (directive
+    name: (identifier))
+  issue: (syntax_issue
+    (invalid_syntax
+      (misplaced_quantifier
+        (quantifier)))))
+
+==================
+Call kind and closing parenthesis are pending at EOF
+==================
+(#eq
+---
+
+(query
+  (call
+    name: (identifier)
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_call_marker)))
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_closing_parenthesis)))))
+
+==================
+Marker identifies predicate without a name
+==================
+(#?)
+---
+
+(query
+  (predicate
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_call_name)))))
+
+==================
+Invalid argument retains the node and following capture
+==================
+(#eq? (node) @x)
+---
+
+(query
+  (predicate
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_argument
+          (node_pattern
+            node: (identifier)))))
+    argument: (capture
+      name: (identifier))))

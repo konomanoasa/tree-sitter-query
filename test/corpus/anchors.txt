@@ -375,142 +375,421 @@ Anchors with a group containing only calls
         name: (identifier)))))
 
 ==================
-Reject anchor without child
-:error
+Trailing anchor without a child
 ==================
 (node .)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject leading anchor with only a negated field
-:error
+Misplaced anchor before a negated field
 ==================
 (node . !absent)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (negated_field
+        name: (identifier)))))
+
 ==================
-Reject trailing anchor with only a negated field
-:error
+Negated field cannot enable a trailing anchor
 ==================
 (node !absent .)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (negated_field
+        name: (identifier))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject trailing anchor with only a predicate
-:error
+Predicate cannot enable a trailing anchor
 ==================
 (node (#check?) .)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (predicate
+        name: (identifier))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject trailing anchor with only a directive
-:error
+Directive cannot enable a trailing anchor
 ==================
 (node (#set! key value) .)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (directive
+        name: (identifier)
+        argument: (identifier)
+        argument: (identifier))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject trailing anchor after an anchored call
-:error
+Anchored call cannot enable a trailing anchor
 ==================
 (node . (#check?) .)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (anchor)
+      (predicate
+        name: (identifier))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject trailing anchor after an unrelated top-level pattern
-:error
+Prior top-level pattern cannot enable a trailing anchor
 ==================
 (other) (node (#check?) .)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)))
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (predicate
+        name: (identifier))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject negated field after leading anchor
-:error
+Negation separates anchor and child
 ==================
 (node . !absent (child))
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (negated_field
+        name: (identifier))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
 ==================
-Reject negated field after trailing anchor
-:error
+Previous child cannot license an anchor before negation
 ==================
 (node (child) . !absent)
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (negated_field
+        name: (identifier)))))
+
 ==================
-Reject comment before negated field after anchor
-:error
+Comment before a negated field remains outside the anchor issue
 ==================
 (node . ; comment
  !absent (child))
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (comment
+        (comment_text))
+      (negated_field
+        name: (identifier))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
 ==================
-Reject anchors separated only by metadata
-:error
+Misplaced and valid anchors separated by a negation and a call
 ==================
 (node (child) . !absent (#check?) . (other))
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (negated_field
+        name: (identifier))
+      (predicate
+        name: (identifier))
+      (anchor)
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
 ==================
-Reject anchor without a parent pattern
-:error
+Anchor without a containing pattern
 ==================
 (node) .
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)))
+  issue: (syntax_issue
+    (invalid_syntax
+      (misplaced_anchor
+        (anchor)))))
+
 ==================
-Reject leading group anchor
-:error
+Leading group anchor leaves the node intact
 ==================
 (. (node))
 ---
 
+(query
+  (pattern
+    body: (group
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
 ==================
-Reject trailing group anchor
-:error
+Trailing group anchor
 ==================
 ((node) .)
 ---
 
+(query
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject leading group anchor before a call
-:error
+Leading group anchor before a call
 ==================
 (. (#check?) (node))
 ---
 
+(query
+  (pattern
+    body: (group
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (predicate
+        name: (identifier))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
 ==================
-Reject trailing group anchor after a call
-:error
+Trailing group anchor after a call
 ==================
 ((node) (#check?) .)
 ---
 
+(query
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      (predicate
+        name: (identifier))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_trailing_anchor
+            (anchor)))))))
+
 ==================
-Reject leading alternation anchor
-:error
+Leading anchor in an alternation
 ==================
 [. (node)]
 ---
 
+(query
+  (pattern
+    body: (alternation
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
 ==================
-Reject anchor between alternants
-:error
+Anchor between alternants
 ==================
 [(node) . (other)]
 ---
 
+(query
+  (pattern
+    body: (alternation
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
 ==================
-Reject trailing alternation anchor
-:error
+Trailing anchor in an alternation
 ==================
 [(node) .]
 ---
 
+(query
+  (pattern
+    body: (alternation
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor)))))))
+
 ==================
-Reject consecutive anchors
-:error
+First of two consecutive anchors is misplaced
 ==================
 (node (_) . . (_))
 ---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (pattern
+        body: (node_pattern
+          node: (wildcard)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      (anchor)
+      (pattern
+        body: (node_pattern
+          node: (wildcard))))))
+
+==================
+Child can follow a pending anchor at EOF
+==================
+(node .
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      issue: (syntax_issue
+        (incomplete_syntax
+          (invalid_trailing_anchor
+            (anchor))))
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_closing_parenthesis))))))
+
+==================
+Trailing anchor covers only the dot before a comment
+:cst
+==================
+(node . ; note
+) (next)
+---
+
+0:0  - 1:8    query
+0:0  - 1:1      pattern
+0:0  - 1:1        body: node_pattern
+0:0  - 0:1          "("
+0:1  - 0:5          node: identifier `node`
+0:6  - 0:7          issue: syntax_issue
+0:6  - 0:7            invalid_syntax
+0:6  - 0:7              invalid_trailing_anchor
+0:6  - 0:7                anchor `.`
+0:8  - 0:14         comment
+0:8  - 0:9            ";"
+0:9  - 0:14           comment_text ` note`
+1:0  - 1:1          ")"
+1:2  - 1:8      pattern
+1:2  - 1:8        body: node_pattern
+1:2  - 1:3          "("
+1:3  - 1:7          node: identifier `next`
+1:7  - 1:8          ")"

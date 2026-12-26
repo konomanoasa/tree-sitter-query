@@ -2,11 +2,26 @@
   {
     "type": "alternation",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
+        {
+          "type": "call",
+          "named": true
+        },
         {
           "type": "directive",
           "named": true
@@ -27,12 +42,66 @@
     }
   },
   {
+    "type": "call",
+    "named": true,
+    "fields": {
+      "argument": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "capture",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      },
+      "issue": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "capture",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "identifier",
@@ -46,13 +115,39 @@
     "type": "comment",
     "named": true,
     "extra": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
           "type": "comment_text",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "detached_identifier",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
           "named": true
         }
       ]
@@ -80,9 +175,19 @@
           }
         ]
       },
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "identifier",
@@ -96,6 +201,16 @@
     "type": "field_constraint",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -108,7 +223,7 @@
       },
       "pattern": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "field_constraint",
@@ -125,13 +240,28 @@
   {
     "type": "group",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "anchor",
+          "named": true
+        },
+        {
+          "type": "call",
           "named": true
         },
         {
@@ -154,9 +284,346 @@
     }
   },
   {
+    "type": "incomplete_syntax",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "invalid_trailing_anchor",
+          "named": true
+        },
+        {
+          "type": "missing_alternative",
+          "named": true
+        },
+        {
+          "type": "missing_call_marker",
+          "named": true
+        },
+        {
+          "type": "missing_call_name",
+          "named": true
+        },
+        {
+          "type": "missing_capture_name",
+          "named": true
+        },
+        {
+          "type": "missing_closing_bracket",
+          "named": true
+        },
+        {
+          "type": "missing_closing_parenthesis",
+          "named": true
+        },
+        {
+          "type": "missing_closing_quote",
+          "named": true
+        },
+        {
+          "type": "missing_field_pattern",
+          "named": true
+        },
+        {
+          "type": "missing_field_separator",
+          "named": true
+        },
+        {
+          "type": "missing_negated_field_name",
+          "named": true
+        },
+        {
+          "type": "missing_parenthesized_content",
+          "named": true
+        },
+        {
+          "type": "missing_subtype",
+          "named": true
+        },
+        {
+          "type": "unfinished_escape",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "invalid_argument",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "alternation",
+          "named": true
+        },
+        {
+          "type": "call",
+          "named": true
+        },
+        {
+          "type": "directive",
+          "named": true
+        },
+        {
+          "type": "group",
+          "named": true
+        },
+        {
+          "type": "node_pattern",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
+          "named": true
+        },
+        {
+          "type": "predicate",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "invalid_field_target",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "call",
+          "named": true
+        },
+        {
+          "type": "directive",
+          "named": true
+        },
+        {
+          "type": "predicate",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "invalid_syntax",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "detached_identifier",
+          "named": true
+        },
+        {
+          "type": "detached_supertype_separator",
+          "named": true
+        },
+        {
+          "type": "invalid_argument",
+          "named": true
+        },
+        {
+          "type": "invalid_character",
+          "named": true
+        },
+        {
+          "type": "invalid_encoding",
+          "named": true
+        },
+        {
+          "type": "invalid_field_target",
+          "named": true
+        },
+        {
+          "type": "invalid_trailing_anchor",
+          "named": true
+        },
+        {
+          "type": "misplaced_anchor",
+          "named": true
+        },
+        {
+          "type": "misplaced_capture",
+          "named": true
+        },
+        {
+          "type": "misplaced_negated_field",
+          "named": true
+        },
+        {
+          "type": "misplaced_quantifier",
+          "named": true
+        },
+        {
+          "type": "missing_alternative",
+          "named": true
+        },
+        {
+          "type": "missing_call_marker",
+          "named": true
+        },
+        {
+          "type": "missing_call_name",
+          "named": true
+        },
+        {
+          "type": "missing_capture_name",
+          "named": true
+        },
+        {
+          "type": "missing_closing_bracket",
+          "named": true
+        },
+        {
+          "type": "missing_closing_parenthesis",
+          "named": true
+        },
+        {
+          "type": "missing_field_pattern",
+          "named": true
+        },
+        {
+          "type": "missing_negated_field_name",
+          "named": true
+        },
+        {
+          "type": "missing_node_name",
+          "named": true
+        },
+        {
+          "type": "missing_node_type",
+          "named": true
+        },
+        {
+          "type": "missing_parenthesized_content",
+          "named": true
+        },
+        {
+          "type": "missing_subtype",
+          "named": true
+        },
+        {
+          "type": "missing_supertype_name",
+          "named": true
+        },
+        {
+          "type": "unescaped_line_feed",
+          "named": true
+        },
+        {
+          "type": "unexpected_call_spacing",
+          "named": true
+        },
+        {
+          "type": "unexpected_symbol",
+          "named": true
+        },
+        {
+          "type": "unmatched_closing_delimiter",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "invalid_trailing_anchor",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "anchor",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "misplaced_anchor",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "anchor",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "misplaced_capture",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "capture",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "misplaced_negated_field",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "negated_field",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "misplaced_quantifier",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "quantifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "missing_node",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "type": {
         "multiple": false,
         "required": false,
@@ -181,9 +648,19 @@
     "type": "negated_field",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "identifier",
@@ -197,9 +674,19 @@
     "type": "node_pattern",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "node": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "identifier",
@@ -229,6 +716,10 @@
           "named": true
         },
         {
+          "type": "call",
+          "named": true
+        },
+        {
           "type": "directive",
           "named": true
         },
@@ -252,6 +743,22 @@
     }
   },
   {
+    "type": "parenthesized_expression",
+    "named": true,
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "pattern",
     "named": true,
     "fields": {
@@ -269,6 +776,10 @@
           },
           {
             "type": "node_pattern",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
             "named": true
           },
           {
@@ -325,9 +836,19 @@
           }
         ]
       },
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "identifier",
@@ -341,11 +862,26 @@
     "type": "query",
     "named": true,
     "root": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "call",
+          "named": true
+        },
         {
           "type": "directive",
           "named": true
@@ -368,7 +904,18 @@
   {
     "type": "string",
     "named": true,
-    "fields": {},
+    "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": false,
@@ -388,9 +935,19 @@
     "type": "supertype",
     "named": true,
     "fields": {
+      "issue": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "syntax_issue",
+            "named": true
+          }
+        ]
+      },
       "subtype": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "identifier",
@@ -404,7 +961,7 @@
       },
       "supertype": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "identifier",
@@ -412,6 +969,25 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "syntax_issue",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "incomplete_syntax",
+          "named": true
+        },
+        {
+          "type": "invalid_syntax",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -467,6 +1043,10 @@
     "named": false
   },
   {
+    "type": "\\",
+    "named": false
+  },
+  {
     "type": "]",
     "named": false
   },
@@ -479,6 +1059,10 @@
     "named": true
   },
   {
+    "type": "detached_supertype_separator",
+    "named": true
+  },
+  {
     "type": "escape_sequence",
     "named": true
   },
@@ -487,11 +1071,99 @@
     "named": true
   },
   {
+    "type": "invalid_character",
+    "named": true
+  },
+  {
+    "type": "invalid_encoding",
+    "named": true
+  },
+  {
+    "type": "missing_alternative",
+    "named": true
+  },
+  {
+    "type": "missing_call_marker",
+    "named": true
+  },
+  {
+    "type": "missing_call_name",
+    "named": true
+  },
+  {
+    "type": "missing_capture_name",
+    "named": true
+  },
+  {
+    "type": "missing_closing_bracket",
+    "named": true
+  },
+  {
+    "type": "missing_closing_parenthesis",
+    "named": true
+  },
+  {
+    "type": "missing_closing_quote",
+    "named": true
+  },
+  {
+    "type": "missing_field_pattern",
+    "named": true
+  },
+  {
+    "type": "missing_field_separator",
+    "named": true
+  },
+  {
+    "type": "missing_negated_field_name",
+    "named": true
+  },
+  {
+    "type": "missing_node_name",
+    "named": true
+  },
+  {
+    "type": "missing_node_type",
+    "named": true
+  },
+  {
+    "type": "missing_parenthesized_content",
+    "named": true
+  },
+  {
+    "type": "missing_subtype",
+    "named": true
+  },
+  {
+    "type": "missing_supertype_name",
+    "named": true
+  },
+  {
     "type": "quantifier",
     "named": true
   },
   {
     "type": "string_content",
+    "named": true
+  },
+  {
+    "type": "unescaped_line_feed",
+    "named": true
+  },
+  {
+    "type": "unexpected_call_spacing",
+    "named": true
+  },
+  {
+    "type": "unexpected_symbol",
+    "named": true
+  },
+  {
+    "type": "unfinished_escape",
+    "named": true
+  },
+  {
+    "type": "unmatched_closing_delimiter",
     "named": true
   },
   {

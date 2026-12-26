@@ -30,7 +30,14 @@ function parseCst(cst, source) {
     [row, bytes.length - bytes.lastIndexOf(newlineByte) - 1],
     "root must reach the edited source end",
   );
-  return { cst, hasError: rootRange[3] === "•" };
+  const issues = [];
+  const issue =
+    /^(\d+:\d+) +- +(\d+:\d+) +issue: syntax_issue\n\1 +- +\2 +(incomplete_syntax|invalid_syntax)\n\1 +- +\2 +([a-z_]+)/gm;
+  for (const [, start, end, outcome, reason] of cst.matchAll(issue)) {
+    issues.push({ start, end, outcome, reason });
+  }
+  const hasError = rootRange[3] === "•";
+  return { cst, hasError, issues, valid: !hasError && issues.length === 0 };
 }
 
 export { parseCst, parseTrees };

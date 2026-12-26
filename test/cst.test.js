@@ -97,19 +97,25 @@ test("query: layout uses C locale whitespace outside strings and comments", () =
   ]) {
     const source = `(node)${whitespace}(other)`;
     const result = parse(source);
-    assert.equal(result.hasError, !valid, JSON.stringify(source));
+    assert.equal(result.valid, valid, JSON.stringify(source));
   }
 });
 
-test("query: alternation metadata requires at least one member", () => {
+test("query: alternation metadata separates issues from regular members", () => {
   const nodeTypes = JSON.parse(
     readFileSync(join(root, "src", "node-types.json"), "utf8"),
   );
   const alternation = nodeTypes.find((node) => node.type === "alternation");
+  assert.deepEqual(alternation.fields.issue, {
+    multiple: true,
+    required: false,
+    types: [{ type: "syntax_issue", named: true }],
+  });
   assert.deepEqual(alternation.children, {
     multiple: true,
-    required: true,
+    required: false,
     types: [
+      { type: "call", named: true },
       { type: "directive", named: true },
       { type: "field_constraint", named: true },
       { type: "pattern", named: true },
@@ -122,6 +128,36 @@ test("query: field lookups return direct children but not the fields of nested n
   const parser = new Parser();
   parser.setLanguage(language);
   for (const { source, type, fields } of [
+    {
+      source: "[]",
+      type: "pattern",
+      fields: { body: "[]", issue: null },
+    },
+    {
+      source: '(node/"\n")',
+      type: "supertype",
+      fields: { subtype: '"\n"', issue: null },
+    },
+    {
+      source: "(#eq @x)",
+      type: "call",
+      fields: { name: "eq", issue: "", argument: "@x" },
+    },
+    {
+      source: "(MISSING field: (_))",
+      type: "missing_node",
+      fields: { type: null, issue: "" },
+    },
+    {
+      source: "((identifier) @)",
+      type: "capture",
+      fields: { issue: "", name: null },
+    },
+    {
+      source: "((identifier) @x)",
+      type: "capture",
+      fields: { issue: null, name: "x" },
+    },
     {
       source: "(MISSING expression/name)",
       type: "missing_node",
@@ -172,7 +208,12 @@ test("query: root completeness uses UTF-8 bytes and retains hidden recovery mark
     { source: '(a)\r\n"日', cst: "0:0 - 1:4 •query", hasError: true },
     { source: ")\n", cst: "0:0 - 1:0 •ERROR", hasError: true },
   ]) {
-    assert.deepEqual(parseCst(cst, source), { cst, hasError });
+    assert.deepEqual(parseCst(cst, source), {
+      cst,
+      hasError,
+      issues: [],
+      valid: !hasError,
+    });
   }
   for (const cst of ["", "0:0 - 0:3 query", "0:0 - 0:4 query"]) {
     assert.throws(() => parseCst(cst, '"日"'), { code: "ERR_ASSERTION" }, cst);

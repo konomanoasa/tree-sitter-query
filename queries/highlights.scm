@@ -70,7 +70,9 @@
   name: (identifier) @property)
 
 (negated_field
-  "!" @operator
+  "!" @operator)
+
+(negated_field
   name: (identifier) @property)
 
 (pattern

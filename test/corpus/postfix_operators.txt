@@ -52,23 +52,94 @@ Multiple dotted captures belong to the preceding pattern
       name: (identifier))))
 
 ==================
-Reject space after capture prefix
-:error
+Space separates the capture from a potential field
 ==================
 (node) @ name
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier))
+    capture: (capture
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_capture_name)))))
+  (field_constraint
+    name: (identifier)
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_field_separator)))))
+
 ==================
-Reject comment after capture prefix
-:error
+Comment separates the capture from a potential field
 ==================
 (node) @; comment
 name
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier))
+    capture: (capture
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_capture_name)))))
+  (comment
+    (comment_text))
+  (field_constraint
+    name: (identifier)
+    issue: (syntax_issue
+      (incomplete_syntax
+        (missing_field_separator)))))
+
 ==================
-Reject missing capture name
-:error
+Capture keeps its prefix and a missing name at EOF
+:cst
 ==================
-(node) @
+(identifier) @
 ---
+
+0:0  - 0:14   query
+0:0  - 0:14     pattern
+0:0  - 0:12       body: node_pattern
+0:0  - 0:1          "("
+0:1  - 0:11         node: identifier `identifier`
+0:11 - 0:12         ")"
+0:13 - 0:14       capture: capture
+0:13 - 0:14         "@"
+0:14 - 0:14         issue: syntax_issue
+0:14 - 0:14           incomplete_syntax
+0:14 - 0:14             missing_capture_name
+
+==================
+Group close makes a missing capture name invalid
+==================
+((identifier) @)
+---
+
+(query
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier))
+        capture: (capture
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_capture_name))))))))
+
+==================
+An argument capture with no name belongs to its predicate
+==================
+(#eq? @)
+---
+
+(query
+  (predicate
+    name: (identifier)
+    argument: (capture
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_capture_name))))))

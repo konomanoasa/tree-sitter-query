@@ -28,18 +28,31 @@ Call-only containers retain their public structure and postfix ownership
       name: (identifier))))
 
 ==================
-Reject unclosed node
-:error
+Unclosed node retains its name
 ==================
 (node
 ---
 
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_closing_parenthesis))))))
+
 ==================
-Reject empty group
-:error
+Empty parentheses have no established kind
 ==================
 ()
 ---
+
+(query
+  (pattern
+    body: (parenthesized_expression
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_parenthesized_content))))))
 
 ==================
 Named node with captured child and anonymous child
@@ -93,8 +106,113 @@ Accept calls in a quantified top-level alternation without semantic validation
     quantifier: (quantifier)))
 
 ==================
-Reject empty alternation
-:error
+Empty alternation requires an alternative
 ==================
 []
 ---
+
+(query
+  (pattern
+    body: (alternation
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_alternative))))))
+
+==================
+A predicate inside an unclosed alternation lacks its own close
+==================
+[(#eq?
+---
+
+(query
+  (pattern
+    body: (alternation
+      (predicate
+        name: (identifier)
+        issue: (syntax_issue
+          (incomplete_syntax
+            (missing_closing_parenthesis))))
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_closing_bracket))))))
+
+==================
+Opening parenthesis leaves content and closer pending
+==================
+(
+---
+
+(query
+  (pattern
+    body: (parenthesized_expression
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_parenthesized_content)))
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_closing_parenthesis))))))
+
+==================
+Outer bracket ends an unfinished inner node
+==================
+(a) [(b] (c)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)))
+  (pattern
+    body: (alternation
+      (pattern
+        body: (node_pattern
+          node: (identifier)
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_closing_parenthesis)))))))
+  (pattern
+    body: (node_pattern
+      node: (identifier))))
+
+==================
+Outer parenthesis ends an unfinished alternation
+==================
+(a) ((b) [_) (c)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)))
+  (pattern
+    body: (group
+      (pattern
+        body: (node_pattern
+          node: (identifier)))
+      (pattern
+        body: (alternation
+          (pattern
+            body: (wildcard))
+          issue: (syntax_issue
+            (invalid_syntax
+              (missing_closing_bracket)))))))
+  (pattern
+    body: (node_pattern
+      node: (identifier))))
+
+==================
+Unmatched bracket leaves adjacent patterns intact
+==================
+(a) ] (b)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)))
+  issue: (syntax_issue
+    (invalid_syntax
+      (unmatched_closing_delimiter)))
+  (pattern
+    body: (node_pattern
+      node: (identifier))))

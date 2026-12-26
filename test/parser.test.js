@@ -21,21 +21,58 @@ test("query: comments, strings and escapes reject malformed input and preserve U
       Buffer.from([0xff]),
       Buffer.from(after),
     ]);
-    assert.equal(parse(bytes).hasError, true);
+    const start = Buffer.byteLength(before);
+    assert.deepEqual(parse(bytes).issues, [
+      {
+        start: `0:${start}`,
+        end: `0:${start + 1}`,
+        outcome: "invalid_syntax",
+        reason: "invalid_encoding",
+      },
+    ]);
     const source = `${before}\uFFFD${after}`;
-    assert.equal(parse(source).hasError, false);
+    assert.equal(parse(source).valid, true);
     for (const unit of ["\uD800", "\uDC00"]) {
-      assert.equal(
-        parser.parse(`${before}${unit}${after}`).rootNode.hasError,
-        true,
+      const root = parser.parse(`${before}${unit}${after}`).rootNode;
+      const failures = root.descendantsOfType("invalid_encoding");
+      assert.deepEqual(
+        failures.map((node) => [node.startIndex, node.endIndex]),
+        [[before.length, before.length + 1]],
       );
+      assert.equal(root.hasError, false);
     }
     const pair = `${before}😀${after}`;
     const root = parser.parse(pair, null, {
       bufferSize: before.length + 2,
     }).rootNode;
     assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("syntax_issue").length, 0);
     assert.equal(root.toString(), parser.parse(pair).rootNode.toString());
+  }
+});
+
+test("query: adjacent decoding failures share a range within each owner", () => {
+  for (const [before, after] of [
+    ["", "(_)"],
+    [";", ""],
+    ['"', '"'],
+  ]) {
+    const result = parse(
+      Buffer.concat([
+        Buffer.from(before),
+        Buffer.from([0xfe, 0xfe]),
+        Buffer.from(after),
+      ]),
+    );
+    assert.equal(result.hasError, false);
+    assert.deepEqual(result.issues, [
+      {
+        start: `0:${before.length}`,
+        end: `0:${before.length + 2}`,
+        outcome: "invalid_syntax",
+        reason: "invalid_encoding",
+      },
+    ]);
   }
 });
 
@@ -66,7 +103,7 @@ test("query: names use C locale characters in every identifier context", () => {
       `(MISSING ${name})`,
     ]) {
       const result = parse(source);
-      assert.equal(result.hasError, !valid, `${source}\n${result.cst}`);
+      assert.equal(result.valid, valid, `${source}\n${result.cst}`);
     }
   }
 });
@@ -85,19 +122,37 @@ test("query: comment spans retain a final CR unless it starts CRLF", () => {
 
 test("query: rejects NUL in comments before text, EOF or a newline", () => {
   for (const source of [";a\0b", ";a\0", ";\0\n(_)"]) {
-    const { cst, hasError } = parse(source);
-    assert.equal(hasError, true, cst);
+    const { cst, issues } = parse(source);
+    const nul = source.indexOf("\0");
+    assert.deepEqual(
+      issues[0],
+      {
+        start: `0:${nul}`,
+        end: `0:${nul + 1}`,
+        outcome: "invalid_syntax",
+        reason: "invalid_character",
+      },
+      cst,
+    );
   }
 });
 
 test("query: completes recovery for long sequences of invalid trailing anchors", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const check = (source, count) => {
+    const root = parser.parse(source).rootNode;
+    assert.equal(root.endIndex, source.length);
+    assert.equal(root.hasError, false);
+    assert.equal(root.descendantsOfType("syntax_issue").length, count);
+    assert.equal(root.descendantsOfType("anchor").length, count);
+  };
   for (const unit of ["(node .)\n", "((a) .)\n", "(a/b .)\n", "(node [.])\n"]) {
     const repetitionCount = 6_000;
-    const result = parse(unit.repeat(repetitionCount));
-    assert.equal(result.hasError, true, unit);
+    check(unit.repeat(repetitionCount), repetitionCount);
   }
-  const nested = parse(`(parent\n${"(node .)\n".repeat(10_000)})\n`);
-  assert.equal(nested.hasError, true, "inside a node pattern");
+  const childCount = 10_000;
+  check(`(parent\n${"(node .)\n".repeat(childCount)})\n`, childCount);
 });
 
 test("query: trailing anchors require a matching child in the same node pattern", () => {
@@ -120,7 +175,7 @@ test("query: trailing anchors require a matching child in the same node pattern"
       [`(node ${calls} (child)* .)`, true],
     ]) {
       const result = parse(source);
-      assert.equal(result.hasError, !valid, `${source}\n${result.cst}`);
+      assert.equal(result.valid, valid, `${source}\n${result.cst}`);
     }
   }
 });
@@ -150,7 +205,7 @@ test("query: anchors retain child patterns across calls, comments and field cons
         `(parent ${child} ${annotation} . ${annotation} ${child})`,
       ]) {
         const result = parse(source);
-        assert.equal(result.hasError, false, `${source}\n${result.cst}`);
+        assert.equal(result.valid, true, `${source}\n${result.cst}`);
       }
     }
   }
@@ -160,10 +215,31 @@ test("query: parses the shipped highlight query as query source", () => {
   const result = parse(
     readFileSync(join(root, "queries/highlights.scm"), "utf8"),
   );
-  assert.equal(result.hasError, false, result.cst);
+  assert.equal(result.valid, true, result.cst);
 });
 
 const syntaxEdits = [
+  {
+    name: "predicate marker with an existing argument",
+    initial: "(#eq? @x)",
+    edit: { byte: 4, deleteBytes: 1, insert: "" },
+    expected: "(#eq @x)",
+    valid: false,
+  },
+  {
+    name: "directive marker",
+    initial: "(#eq!)",
+    edit: { byte: 4, deleteBytes: 1, insert: "" },
+    expected: "(#eq)",
+    valid: false,
+  },
+  {
+    name: "argument capture name before a closing parenthesis",
+    initial: "(#eq? @x)",
+    edit: { byte: 7, deleteBytes: 1, insert: "" },
+    expected: "(#eq? @)",
+    valid: false,
+  },
   {
     name: "predicate prefix changes from hash to dot",
     initial: "(node . (#check?))",
