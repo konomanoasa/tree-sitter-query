@@ -119,6 +119,75 @@ Empty alternation requires an alternative
           (missing_alternative))))))
 
 ==================
+Elements that cannot be alternatives do not replace a missing alternative
+==================
+[+] [. !field] [name] [é +]
+---
+
+(query
+  (pattern
+    body: (alternation
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_quantifier
+            (quantifier))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_alternative)))))
+  (pattern
+    body: (alternation
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_negated_field
+            (negated_field
+              name: (identifier)))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_alternative)))))
+  (pattern
+    body: (alternation
+      issue: (syntax_issue
+        (invalid_syntax
+          (detached_identifier
+            (identifier))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_alternative)))))
+  (pattern
+    body: (alternation
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_character)))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_quantifier
+            (quantifier)))))))
+
+==================
+Unclosed alternation with only a stray quantifier lacks its alternative and close
+==================
+[+
+---
+
+(query
+  (pattern
+    body: (alternation
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_quantifier
+            (quantifier))))
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_alternative)))
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_closing_bracket))))))
+
+==================
 A predicate inside an unclosed alternation lacks its own close
 ==================
 [(#eq?

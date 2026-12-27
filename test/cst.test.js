@@ -169,9 +169,19 @@ test("query: field lookups return direct children but not the fields of nested n
       fields: { supertype: "expression", subtype: "name" },
     },
     {
-      source: "((node)+ @name)",
+      source: "((node)+ é @name)",
       type: "group",
-      fields: { body: null, quantifier: null, capture: null },
+      fields: { body: null, quantifier: null, issue: null, capture: null },
+    },
+    {
+      source: "((node)+ é @name)",
+      type: "pattern",
+      fields: { body: "((node)+ é @name)", issue: null },
+    },
+    {
+      source: "(node é/name)",
+      type: "node_pattern",
+      fields: { node: "node é/name", issue: null, subtype: null },
     },
   ]) {
     const [node] = parser.parse(source).rootNode.descendantsOfType(type);

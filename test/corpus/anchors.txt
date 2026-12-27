@@ -587,6 +587,26 @@ Misplaced and valid anchors separated by a negation and a call
           node: (identifier))))))
 
 ==================
+Anchor keeps its placement before a misplaced capture
+==================
+(node . @x (child))
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (anchor)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_capture
+            (capture
+              name: (identifier)))))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
+==================
 Anchor without a containing pattern
 ==================
 (node) .
@@ -617,6 +637,31 @@ Leading group anchor leaves the node intact
       (pattern
         body: (node_pattern
           node: (identifier))))))
+
+==================
+Invalid character after a dot keeps groups and calls apart
+==================
+(.é(a)) (.éa?)
+---
+
+(query
+  (pattern
+    body: (group
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_anchor
+            (anchor))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_character)))
+      (pattern
+        body: (node_pattern
+          node: (identifier)))))
+  (predicate
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    name: (identifier)))
 
 ==================
 Trailing group anchor

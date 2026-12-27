@@ -120,20 +120,27 @@ test("query: comment spans retain a final CR unless it starts CRLF", () => {
   }
 });
 
-test("query: rejects NUL in comments before text, EOF or a newline", () => {
-  for (const source of [";a\0b", ";a\0", ";\0\n(_)"]) {
+test("query: comments continue after NUL before text, EOF or a newline", () => {
+  for (const { source, end } of [
+    { source: ";a\0(b)", end: 6 },
+    { source: ";a\0", end: 3 },
+    { source: ";\0\n(_)", end: 2 },
+  ]) {
     const { cst, issues } = parse(source);
     const nul = source.indexOf("\0");
     assert.deepEqual(
-      issues[0],
-      {
-        start: `0:${nul}`,
-        end: `0:${nul + 1}`,
-        outcome: "invalid_syntax",
-        reason: "invalid_character",
-      },
+      issues,
+      [
+        {
+          start: `0:${nul}`,
+          end: `0:${nul + 1}`,
+          outcome: "invalid_syntax",
+          reason: "invalid_character",
+        },
+      ],
       cst,
     );
+    assert.match(cst, new RegExp(`^0:0 - 0:${end} +comment$`, "m"));
   }
 });
 
@@ -147,7 +154,12 @@ test("query: completes recovery for long sequences of invalid trailing anchors",
     assert.equal(root.descendantsOfType("syntax_issue").length, count);
     assert.equal(root.descendantsOfType("anchor").length, count);
   };
-  for (const unit of ["(node .)\n", "((a) .)\n", "(a/b .)\n", "(node [.])\n"]) {
+  for (const unit of [
+    "(node .)\n",
+    "((a) .)\n",
+    "(a/b .)\n",
+    "(node [(a) .])\n",
+  ]) {
     const repetitionCount = 6_000;
     check(unit.repeat(repetitionCount), repetitionCount);
   }

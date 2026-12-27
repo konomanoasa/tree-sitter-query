@@ -143,3 +143,43 @@ An argument capture with no name belongs to its predicate
       issue: (syntax_issue
         (invalid_syntax
           (missing_capture_name))))))
+
+==================
+Invalid characters before postfix operators belong to the pattern
+==================
+(a)é+ é @b
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier))
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    quantifier: (quantifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    capture: (capture
+      name: (identifier))))
+
+==================
+Dot next to an invalid character starts the capture name
+:cst
+==================
+(a) @é.b
+---
+
+0:0 - 0:9   query
+0:0 - 0:9     pattern
+0:0 - 0:3       body: node_pattern
+0:0 - 0:1         "("
+0:1 - 0:2         node: identifier `a`
+0:2 - 0:3         ")"
+0:4 - 0:9       capture: capture
+0:4 - 0:5         "@"
+0:5 - 0:7         issue: syntax_issue
+0:5 - 0:7           invalid_syntax
+0:5 - 0:7             invalid_character `é`
+0:7 - 0:9         name: identifier `.b`

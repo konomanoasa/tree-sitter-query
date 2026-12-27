@@ -282,6 +282,27 @@ Call kind and closing parenthesis are pending at EOF
         (missing_closing_parenthesis)))))
 
 ==================
+Space confirms a missing call name but not a missing marker
+:cst
+==================
+(# 
+---
+
+0:0 - 0:3   query
+0:0 - 0:3     call
+0:0 - 0:1       "("
+0:1 - 0:2       "#"
+0:2 - 0:2       issue: syntax_issue
+0:2 - 0:2         invalid_syntax
+0:2 - 0:2           missing_call_name
+0:2 - 0:2       issue: syntax_issue
+0:2 - 0:2         incomplete_syntax
+0:2 - 0:2           missing_call_marker
+0:3 - 0:3       issue: syntax_issue
+0:3 - 0:3         incomplete_syntax
+0:3 - 0:3           missing_closing_parenthesis
+
+==================
 Marker identifies predicate without a name
 ==================
 (#?)
@@ -292,6 +313,53 @@ Marker identifies predicate without a name
     issue: (syntax_issue
       (invalid_syntax
         (missing_call_name)))))
+
+==================
+Invalid character inside a call name leaves its parts and marker
+==================
+(#éna日me? key)
+---
+
+(query
+  (predicate
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    name: (identifier)
+    argument: (identifier)))
+
+==================
+Invalid character takes the place of a call name
+==================
+(#é? a)
+---
+
+(query
+  (predicate
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    argument: (identifier)))
+
+==================
+Invalid character between a call name and its marker leaves the predicate
+==================
+(#a é?)
+---
+
+(query
+  (predicate
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (unexpected_call_spacing)))
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))))
 
 ==================
 Invalid argument retains the node and following capture

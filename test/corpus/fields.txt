@@ -191,6 +191,118 @@ field: (#check?)
             name: (identifier)))))))
 
 ==================
+Lone name follows a field without a target
+==================
+field: name (_)
+---
+
+(query
+  (field_constraint
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (missing_field_pattern))))
+  issue: (syntax_issue
+    (invalid_syntax
+      (detached_identifier
+        (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (wildcard))))
+
+==================
+Invalid character before a field target leaves the target
+==================
+field: é (_)
+---
+
+(query
+  (field_constraint
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    pattern: (pattern
+      body: (node_pattern
+        node: (wildcard)))))
+
+==================
+Field constraint ends at an invalid character in place of its target
+:cst
+==================
+[field: é ;c
+]
+---
+
+0:0  - 1:1    query
+0:0  - 1:1      pattern
+0:0  - 1:1        body: alternation
+0:0  - 0:1          "["
+0:1  - 0:10         field_constraint
+0:1  - 0:6            name: identifier `field`
+0:6  - 0:7            ":"
+0:8  - 0:10           issue: syntax_issue
+0:8  - 0:10             invalid_syntax
+0:8  - 0:10               invalid_character `é`
+0:11 - 0:13         comment
+0:11 - 0:12           ";"
+0:12 - 0:13           comment_text `c`
+1:0  - 1:1          "]"
+
+==================
+Invalid characters divide and follow a field name
+==================
+aéb é: (c)
+---
+
+(query
+  (field_constraint
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    name: (identifier)
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    pattern: (pattern
+      body: (node_pattern
+        node: (identifier)))))
+
+==================
+Invalid character takes the place of a field name
+==================
+é: (a)
+---
+
+(query
+  (field_constraint
+    issue: (syntax_issue
+      (invalid_syntax
+        (invalid_character)))
+    pattern: (pattern
+      body: (node_pattern
+        node: (identifier)))))
+
+==================
+Invalid characters surround a negated field name
+==================
+(a !é bé)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      (negated_field
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))
+        name: (identifier)
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))))))
+==================
 Negated field needs a name before the closing parenthesis
 ==================
 (node !)

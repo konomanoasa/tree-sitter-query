@@ -11,6 +11,9 @@
 
 (escape_sequence) @string.escape
 
+(string
+  "\\" @string.escape)
+
 [
   ";"
   (comment_text)

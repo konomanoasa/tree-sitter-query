@@ -477,6 +477,68 @@ Field after untyped MISSING retains its target
             node: (wildcard)))))))
 
 ==================
+Stray suffixes after untyped MISSING do not require a type
+==================
+(MISSING +) (MISSING @x #) (MISSING + (_))
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_quantifier
+            (quantifier))))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_capture
+            (capture
+              name: (identifier)))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (unexpected_symbol)))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        issue: (syntax_issue
+          (invalid_syntax
+            (missing_node_type))))
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_quantifier
+            (quantifier))))
+      (pattern
+        body: (node_pattern
+          node: (wildcard))))))
+
+==================
+Name at the end leaves open whether untyped MISSING requires a type
+==================
+(MISSING + name
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node)
+      issue: (syntax_issue
+        (invalid_syntax
+          (misplaced_quantifier
+            (quantifier))))
+      (field_constraint
+        name: (identifier)
+        issue: (syntax_issue
+          (incomplete_syntax
+            (missing_field_separator))))
+      issue: (syntax_issue
+        (incomplete_syntax
+          (missing_closing_parenthesis))))))
+
+==================
 Colon after the underscore type leaves the next child intact
 ==================
 (MISSING _: (_))
@@ -493,6 +555,24 @@ Colon after the underscore type leaves the next child intact
       (pattern
         body: (node_pattern
           node: (wildcard))))))
+
+==================
+Field in place of a node name keeps its constraint
+==================
+(field: (_))
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      issue: (syntax_issue
+        (invalid_syntax
+          (missing_node_name)))
+      (field_constraint
+        name: (identifier)
+        pattern: (pattern
+          body: (node_pattern
+            node: (wildcard)))))))
 
 ==================
 Missing marker cannot supply a supertype name
@@ -600,3 +680,135 @@ Subtype and closing parenthesis can both be completed at EOF
       issue: (syntax_issue
         (incomplete_syntax
           (missing_closing_parenthesis))))))
+
+==================
+Invalid character before a node name leaves the name
+==================
+(é a)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_character)))
+      node: (identifier))))
+
+==================
+Invalid character takes the place of a node name before a child
+==================
+(é (a))
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_character)))
+      (pattern
+        body: (node_pattern
+          node: (identifier))))))
+
+==================
+Only a name after an invalid character makes an underscore part of the name
+==================
+(_é) (_éa)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (wildcard)
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_character)))))
+  (pattern
+    body: (node_pattern
+      node: (identifier)
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_character)))
+      node: (identifier))))
+
+==================
+Invalid characters divide supertype and subtype names
+==================
+(aéb/céd)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))
+        supertype: (identifier)
+        subtype: (identifier)
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))
+        subtype: (identifier)))))
+
+==================
+Invalid character between a name and a slash belongs to the supertype
+==================
+(a é/b)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (supertype
+        supertype: (identifier)
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))
+        subtype: (identifier)))))
+
+==================
+Invalid character takes the place of a supertype name
+==================
+(é/a)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      issue: (syntax_issue
+        (invalid_syntax
+          (invalid_character)))
+      node: (supertype
+        subtype: (identifier)))))
+
+==================
+Invalid character after MISSING leaves the marker and the type
+==================
+(MISSINGéa) (MISSING é ";") (MISSINGé)
+---
+
+(query
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))
+        type: (identifier))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))
+        type: (string
+          (string_content)))))
+  (pattern
+    body: (node_pattern
+      node: (missing_node
+        issue: (syntax_issue
+          (invalid_syntax
+            (invalid_character)))))))

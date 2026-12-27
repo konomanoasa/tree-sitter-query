@@ -1,19 +1,16 @@
-const namePattern = /[A-Za-z0-9_-][A-Za-z0-9_.-]*/;
-const fieldNamePattern = /[A-Za-z0-9-][A-Za-z0-9_.-]*/;
-
 const issue = ($, reason) =>
   field("issue", alias($[`_${reason}_issue`], $.syntax_issue));
 
-const missing = (reason, boundary) => ({
-  [`_${reason}_issue`]: ($) => {
-    const incomplete = alias($[`_${reason}_incomplete`], $.incomplete_syntax);
+const missing = (rule, boundary, reason = rule) => ({
+  [`_${rule}_issue`]: ($) => {
+    const incomplete = alias($[`_${rule}_incomplete`], $.incomplete_syntax);
     return boundary
-      ? choice(incomplete, alias($[`_${reason}_invalid`], $.invalid_syntax))
+      ? choice(incomplete, alias($[`_${rule}_invalid`], $.invalid_syntax))
       : incomplete;
   },
-  [`_${reason}_incomplete`]: ($) => alias($._end, $[reason]),
+  [`_${rule}_incomplete`]: ($) => alias($._end, $[reason]),
   ...(boundary && {
-    [`_${reason}_invalid`]: ($) => alias(boundary($), $[reason]),
+    [`_${rule}_invalid`]: ($) => alias(boundary($), $[reason]),
   }),
 });
 
@@ -22,29 +19,25 @@ const problem = (reason, body, outcome = "invalid_syntax") => ({
   [`_${reason}_outcome`]: body,
 });
 
-const invalidText = ($) =>
-  choice(issue($, "invalid_encoding"), issue($, "invalid_character"));
+const namePart = ($) => alias($._name_part, $.identifier);
+
+const named = ($, name, first) =>
+  seq(field(name, first), optional($[`_${name}_rest`]));
+
+const rest = ($, part) =>
+  seq($._name_break, repeat1(choice($._invalid_text, part)), $._name_end);
+
+const required = ($, element, missing, boundary) =>
+  choice(
+    missing,
+    seq(
+      optional($._invalid_prefix),
+      choice(element, seq($._invalid_text, boundary)),
+    ),
+  );
 
 const postfixed = ($, body) =>
-  seq(
-    field("body", body),
-    repeat(
-      seq(
-        $._postfix_start,
-        choice(field("capture", $.capture), field("quantifier", $.quantifier)),
-      ),
-    ),
-    $._pattern_end,
-  );
-
-const fieldName = ($) =>
-  field(
-    "name",
-    choice(
-      alias($._field_identifier, $.identifier),
-      alias("MISSING", $.identifier),
-    ),
-  );
+  seq(field("body", body), repeat($._postfix), $._pattern_end);
 
 const misplaced = (reason, body) => ({
   ...problem(reason, ($) => $[reason]),
@@ -54,45 +47,40 @@ const misplaced = (reason, body) => ({
 const punctuation = ($) =>
   choice(issue($, "unexpected_symbol"), issue($, "misplaced_quantifier"));
 
-const memberIssue = ($) =>
+const misplacedMember = ($) =>
   choice(
-    invalidText($),
     punctuation($),
     issue($, "misplaced_capture"),
     issue($, "detached_identifier"),
   );
 
-const subtyped = ($, supertype) =>
-  seq(
-    choice(field("supertype", supertype), issue($, "missing_supertype_name")),
-    choice(
-      token.immediate(prec(2, "/")),
-      issue($, "detached_supertype_separator"),
+const memberIssue = ($) => choice($._stray_text, misplacedMember($));
+
+const misplacedConstraint = ($) =>
+  choice(issue($, "misplaced_negated_field"), issue($, "misplaced_anchor"));
+
+const typed = ($, name, element, missing, boundary) =>
+  choice(
+    required(
+      $,
+      element,
+      choice(missing, field(name, alias($.unnamed_supertype, $.supertype))),
+      boundary,
     ),
-    choice(
-      field(
-        "subtype",
-        choice(
-          alias($._immediate_identifier, $.identifier),
-          alias($.immediate_string, $.string),
-        ),
-      ),
-      issue($, "missing_subtype"),
-      invalidText($),
+    seq(
+      $._invalid_prefix,
+      field(name, alias($.damaged_supertype, $.supertype)),
     ),
   );
 
-const call = ($, marker) =>
+const supertyped = ($, name) =>
+  seq(field("supertype", name), optional($._supertype_rest), $._subtype);
+
+const marked = ($, marker) =>
   seq(
-    $._call_head,
-    marker
-      ? seq(
-          optional(issue($, "unexpected_call_spacing")),
-          token.immediate(marker),
-        )
-      : issue($, "missing_call_marker"),
-    repeat($._argument),
-    $._close_paren,
+    choice($._call_head, $._unnamed_call_head),
+    optional(seq($._resumption, $._marker_gap)),
+    token.immediate(marker),
   );
 
 export default grammar({
@@ -108,9 +96,16 @@ export default grammar({
     $._escape_prefix,
     $.invalid_character,
     $.invalid_encoding,
+    $._name_break,
+    $._name_end,
+    $._supertype_break,
+    $._designator_end,
+    $._resumption,
+    $._stray_boundary,
     $._subtype_boundary,
     $._call_name_boundary,
     $._marker_boundary,
+    $._unnamed_marker_boundary,
     $.unexpected_call_spacing,
     $._empty_boundary,
     $._node_boundary,
@@ -135,27 +130,25 @@ export default grammar({
   extras: ($) => [/[ \t\r\n\v\f]/, $.comment],
   inline: ($) => [
     $._member,
-    $._call,
-    $._call_only_member,
     $._delimited,
     $._matching_child_pattern,
-    $._call_only_group_start,
-    $._name,
+    $._close_paren,
+    $._close_bracket,
+    $._string_tail,
   ],
   rules: {
     query: ($) =>
       repeat(
         choice(
           $._member,
-          issue($, "misplaced_negated_field"),
+          misplacedConstraint($),
           issue($, "unmatched_closing_delimiter"),
-          issue($, "misplaced_anchor"),
         ),
       ),
     comment: ($) =>
       seq(
         alias($._comment_marker, ";"),
-        repeat(choice($.comment_text, issue($, "invalid_encoding"))),
+        repeat(choice($.comment_text, $._invalid_text)),
         $._comment_end,
       ),
     _close_paren: ($) => choice(")", issue($, "missing_closing_parenthesis")),
@@ -189,41 +182,50 @@ export default grammar({
       seq(
         "(",
         choice(
-          field("node", alias($._untyped_missing_node, $.missing_node)),
+          seq(
+            optional($._invalid_prefix),
+            field("node", alias($.untyped_missing_node, $.missing_node)),
+          ),
           seq(
             $._node_designator,
-            optional(choice($._non_matching_children, $._children)),
+            optional($._designator_end),
+            optional($._non_matching_children),
+            optional(seq($._matching_child_pattern, optional($._children))),
           ),
         ),
         $._close_paren,
       ),
     _node_designator: ($) =>
-      choice(
-        field(
-          "node",
-          choice($.identifier, $.wildcard, $.supertype, $.missing_node),
+      typed(
+        $,
+        "node",
+        choice(
+          seq(
+            field("node", $.identifier),
+            optional(choice($._node_damage, $._node_rest)),
+          ),
+          seq(field("node", $.wildcard), optional($._node_damage)),
+          seq(field("node", alias($.wildcard, $.identifier)), $._node_rest),
+          field("node", choice($.supertype, $.missing_node)),
+          seq(
+            field("node", alias($.untyped_missing_node, $.missing_node)),
+            choice(punctuation($), issue($, "misplaced_capture")),
+          ),
         ),
-        invalidText($),
         issue($, "missing_node_name"),
+        $._node_boundary,
       ),
     _children: ($) =>
-      choice(
-        seq(optional($._non_matching_children), $._matching_child_pattern),
-        seq(
-          $._children,
-          choice(
-            $._member,
-            $.negated_field,
-            alias($._sibling_anchor, $.anchor),
-            issue($, "misplaced_anchor"),
-          ),
+      repeat1(
+        choice(
+          $._member,
+          $.negated_field,
+          alias($._sibling_anchor, $.anchor),
+          issue($, "misplaced_anchor"),
         ),
       ),
     _non_matching_children: ($) =>
-      seq(
-        optional($._non_matching_children),
-        choice($._call_only_member, $.negated_field, $._interior_anchor),
-      ),
+      repeat1(choice($._call_only_member, $.negated_field, $._interior_anchor)),
     _interior_anchor: ($) =>
       choice(
         alias($._child_anchor, $.anchor),
@@ -232,77 +234,128 @@ export default grammar({
       ),
 
     field_constraint: ($) =>
-      seq(fieldName($), ":", field("pattern", $._matching_child_pattern)),
-    call_only_field_constraint: ($) =>
       seq(
-        fieldName($),
-        choice(
-          issue($, "missing_field_separator"),
-          seq(
-            ":",
+        $._field_head,
+        optional($._invalid_prefix),
+        field("pattern", $._matching_child_pattern),
+      ),
+    call_only_field_constraint: ($) =>
+      choice(
+        seq($._field_name, issue($, "missing_field_separator")),
+        seq(
+          $._field_head,
+          required(
+            $,
             choice(
               field("pattern", $._call_only_child_pattern),
-              issue($, "missing_field_pattern"),
               issue($, "invalid_field_target"),
-              issue($, "detached_identifier"),
             ),
+            issue($, "missing_field_pattern"),
+            $._field_boundary,
           ),
         ),
+      ),
+    _field_head: ($) =>
+      seq(choice($._field_name, seq($._invalid_text, $._resumption)), ":"),
+    _field_name: ($) =>
+      seq(
+        field(
+          "name",
+          choice(
+            alias($._field_identifier, $.identifier),
+            alias("MISSING", $.identifier),
+          ),
+        ),
+        repeat(choice($._invalid_text, field("name", namePart($)))),
       ),
     negated_field: ($) =>
       seq(
         "!",
-        choice(
-          field("name", $._name),
+        required(
+          $,
+          named($, "name", $._awaited_name),
           issue($, "missing_negated_field_name"),
-          invalidText($),
+          $._negation_boundary,
         ),
       ),
 
     supertype: ($) =>
-      subtyped($, choice($.identifier, alias($.wildcard, $.identifier))),
-    _untyped_missing_node: () => "MISSING",
+      supertyped($, choice($.identifier, alias($.wildcard, $.identifier))),
+    missing_supertype: ($) => supertyped($, $._awaited_name),
+    unnamed_supertype: ($) =>
+      seq(issue($, "missing_supertype_name"), $._subtype),
+    damaged_supertype: ($) => seq($._supertype_boundary, $._subtype),
+    _subtype: ($) =>
+      seq(
+        choice(
+          token.immediate(prec(2, "/")),
+          issue($, "detached_supertype_separator"),
+        ),
+        required(
+          $,
+          choice(
+            named($, "subtype", namePart($)),
+            field("subtype", alias($.immediate_string, $.string)),
+          ),
+          issue($, "missing_subtype"),
+          $._subtype_boundary,
+        ),
+      ),
+    untyped_missing_node: () => "MISSING",
     missing_node: ($) =>
       seq(
         "MISSING",
-        choice(
-          field(
-            "type",
-            choice($._name, $.string, alias($.missing_supertype, $.supertype)),
+        typed(
+          $,
+          "type",
+          choice(
+            named($, "type", $._awaited_name),
+            field(
+              "type",
+              choice($.string, alias($.missing_supertype, $.supertype)),
+            ),
           ),
           issue($, "missing_node_type"),
-          invalidText($),
+          $._type_boundary,
         ),
       ),
-    missing_supertype: ($) => subtyped($, $._name),
 
-    group: ($) => seq("(", $._group_members, $._close_paren),
-    _group_members: ($) =>
-      choice(
-        alias($._group_start_pattern, $.pattern),
-        seq($._call_only_group_members, $._matching_child_pattern),
-        seq(
-          $._group_members,
-          choice(
-            $._member,
-            $._interior_anchor,
-            issue($, "misplaced_negated_field"),
+    group: ($) =>
+      seq(
+        "(",
+        choice(
+          alias($.group_start_pattern, $.pattern),
+          seq(
+            $._call_only_group_start,
+            optional($._call_only_group_members),
+            $._matching_child_pattern,
           ),
         ),
+        optional($._group_members),
+        $._close_paren,
       ),
-    _group_start_pattern: ($) => postfixed($, choice($._delimited, $.string)),
+    _group_members: ($) =>
+      repeat1(
+        choice(
+          $._member,
+          $._interior_anchor,
+          issue($, "misplaced_negated_field"),
+        ),
+      ),
+    group_start_pattern: ($) => postfixed($, choice($._delimited, $.string)),
     call_only_group: ($) =>
-      seq("(", $._call_only_group_members, $._close_paren),
-    _call_only_group_members: ($) =>
-      choice(
+      seq(
+        "(",
         $._call_only_group_start,
-        seq(
-          $._call_only_group_members,
-          choice(
-            $._call_only_member,
-            $._interior_anchor,
-            issue($, "misplaced_negated_field"),
-          ),
+        optional($._call_only_group_members),
+        $._close_paren,
+      ),
+    _call_only_group_members: ($) =>
+      repeat1(
+        choice(
+          $._call_only_member,
+          $._interior_anchor,
+          issue($, "misplaced_negated_field"),
         ),
       ),
     _call_only_group_start: ($) =>
@@ -312,46 +365,63 @@ export default grammar({
         issue($, "misplaced_anchor"),
       ),
 
-    alternation: ($) => seq("[", $._alternatives, $._close_bracket),
-    _alternatives: ($) =>
-      choice(
-        seq(optional($._call_only_alternatives), $._matching_child_pattern),
-        seq(
-          $._alternatives,
-          choice(
-            $._member,
-            issue($, "misplaced_negated_field"),
-            issue($, "misplaced_anchor"),
+    alternation: ($) =>
+      seq(
+        "[",
+        optional($._misplaced_alternatives),
+        optional(
+          seq(
+            $._call_only_alternatives_start,
+            optional($._call_only_alternatives),
           ),
         ),
+        $._matching_child_pattern,
+        optional($._alternatives),
+        $._close_bracket,
       ),
+    _alternatives: ($) => repeat1(choice($._member, misplacedConstraint($))),
     call_only_alternation: ($) =>
       seq(
         "[",
-        choice($._call_only_alternatives, issue($, "missing_alternative")),
+        optional($._misplaced_alternatives),
+        choice(
+          seq(
+            $._call_only_alternatives_start,
+            optional($._call_only_alternatives),
+          ),
+          issue($, "missing_alternative"),
+        ),
         $._close_bracket,
       ),
     _call_only_alternatives: ($) =>
-      seq(
-        optional($._call_only_alternatives),
-        choice(
-          $._call_only_member,
-          issue($, "misplaced_negated_field"),
-          issue($, "misplaced_anchor"),
-        ),
-      ),
+      repeat1(choice($._call_only_member, misplacedConstraint($))),
+    _call_only_alternatives_start: ($) =>
+      choice($._call_only_child_pattern, $._call, $._stray_text),
+    _misplaced_alternatives: ($) =>
+      repeat1(choice(misplacedMember($), misplacedConstraint($))),
 
+    _postfix: ($) =>
+      seq(
+        $._postfix_start,
+        repeat($._invalid_text),
+        choice(field("capture", $.capture), field("quantifier", $.quantifier)),
+      ),
     quantifier: () => token(choice("+", "*", "?")),
     wildcard: () => "_",
     capture: ($) =>
       seq(
         "@",
-        choice(
-          field("name", alias($._immediate_identifier, $.identifier)),
+        required(
+          $,
+          named($, "name", namePart($)),
           issue($, "missing_capture_name"),
-          invalidText($),
+          $._capture_boundary,
         ),
       ),
+    _invalid_text: ($) =>
+      choice(issue($, "invalid_encoding"), issue($, "invalid_character")),
+    _invalid_prefix: ($) => repeat1(seq($._invalid_text, $._resumption)),
+    _stray_text: ($) => seq($._invalid_text, $._stray_boundary),
     ...problem("invalid_character", ($) => $.invalid_character),
     ...problem("invalid_encoding", ($) => $.invalid_encoding),
     ...problem("unescaped_line_feed", ($) => $.unescaped_line_feed),
@@ -376,8 +446,13 @@ export default grammar({
       ($) => $.detached_supertype_separator,
     ),
     detached_supertype_separator: () => token(prec(1, "/")),
+    // Keep _name_end mandatory for node reuse.
     ...misplaced("detached_identifier", ($) =>
-      alias($._detached_identifier, $.identifier),
+      seq(
+        alias($._detached_identifier, $.identifier),
+        repeat(choice($._invalid_text, namePart($))),
+        $._name_end,
+      ),
     ),
     ...misplaced("misplaced_anchor", ($) =>
       alias($._misplaced_anchor, $.anchor),
@@ -396,6 +471,11 @@ export default grammar({
     ...missing("missing_alternative", ($) => $._empty_boundary),
     ...missing("missing_call_name", ($) => $._call_name_boundary),
     ...missing("missing_call_marker", ($) => $._marker_boundary),
+    ...missing(
+      "missing_unnamed_call_marker",
+      ($) => $._unnamed_marker_boundary,
+      "missing_call_marker",
+    ),
     ...problem("missing_node_name", ($) =>
       alias($._node_boundary, $.missing_node_name),
     ),
@@ -428,40 +508,77 @@ export default grammar({
     ),
     ...misplaced("invalid_field_target", ($) => $._call),
 
-    _call_head: ($) =>
-      seq("(", choice("#", "."), $._call_name, repeat(invalidText($))),
-    _call_name: ($) =>
-      choice(
-        seq(
-          optional(issue($, "unexpected_call_spacing")),
-          field("name", alias($._immediate_identifier, $.identifier)),
+    _call_open: ($) => seq("(", optional($._invalid_prefix), choice("#", ".")),
+    _call_gap: ($) =>
+      repeat1(
+        choice(
+          issue($, "unexpected_call_spacing"),
+          seq($._invalid_text, $._resumption),
         ),
-        issue($, "missing_call_name"),
-        invalidText($),
       ),
+    _call_head: ($) =>
+      seq($._call_open, optional($._call_gap), named($, "name", namePart($))),
+    _unnamed_call_head: ($) =>
+      seq(
+        $._call_open,
+        choice(
+          issue($, "missing_call_name"),
+          seq(optional($._call_gap), $._invalid_text, $._call_name_boundary),
+        ),
+      ),
+    _marker_gap: ($) =>
+      repeat1(choice(issue($, "unexpected_call_spacing"), $._invalid_text)),
     _argument: ($) =>
       choice(
-        field("argument", choice($.capture, $.string, $._name)),
-        invalidText($),
+        named($, "argument", $._name),
+        field("argument", choice($.capture, $.string)),
+        $._invalid_text,
         punctuation($),
         issue($, "invalid_argument"),
         issue($, "unexpected_argument_symbol"),
       ),
 
-    call: ($) => call($),
+    _call_tail: ($) => seq(repeat($._argument), $._close_paren),
+    call: ($) => seq($._unmarked_head, $._call_tail),
+    predicate: ($) => seq($._predicate_head, $._call_tail),
+    directive: ($) => seq($._directive_head, $._call_tail),
+    _unmarked_head: ($) =>
+      choice(
+        seq($._call_head, issue($, "missing_call_marker")),
+        seq($._unnamed_call_head, issue($, "missing_unnamed_call_marker")),
+      ),
+    _predicate_head: ($) => marked($, "?"),
+    _directive_head: ($) => marked($, "!"),
 
-    predicate: ($) => call($, "?"),
-    directive: ($) => call($, "!"),
-
-    identifier: () => namePattern,
-    _field_identifier: () => fieldNamePattern,
-    _immediate_identifier: () => token.immediate(namePattern),
+    identifier: () => /[A-Za-z0-9_-][A-Za-z0-9_.-]*/,
+    _field_identifier: () => /[A-Za-z0-9-][A-Za-z0-9_.-]*/,
+    _name_part: () => token.immediate(/[A-Za-z0-9_.-]+/),
+    _node_damage: ($) =>
+      seq($._name_break, repeat1($._invalid_text), $._name_end),
+    _node_rest: ($) =>
+      seq(
+        $._name_break,
+        repeat1($._invalid_text),
+        field("node", namePart($)),
+        repeat(choice($._invalid_text, field("node", namePart($)))),
+        $._name_end,
+      ),
+    _type_rest: ($) => rest($, field("type", namePart($))),
+    _subtype_rest: ($) => rest($, field("subtype", namePart($))),
+    _name_rest: ($) => rest($, field("name", namePart($))),
+    _argument_rest: ($) => rest($, field("argument", namePart($))),
+    _supertype_rest: ($) =>
+      seq(
+        $._supertype_break,
+        repeat1(choice($._invalid_text, field("supertype", namePart($)))),
+      ),
     _name: ($) =>
       choice(
         $.identifier,
         alias($.wildcard, $.identifier),
         alias("MISSING", $.identifier),
       ),
+    _awaited_name: ($) => choice($._name, namePart($)),
 
     string: ($) => seq('"', $._string_tail),
     immediate_string: ($) => seq(token.immediate('"'), $._string_tail),

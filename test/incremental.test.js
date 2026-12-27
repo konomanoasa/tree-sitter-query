@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import language from "@konomanoasa/tree-sitter-query";
+import Parser from "tree-sitter";
 import {
   applyEdits,
   assertEditRoundTrip,
@@ -122,6 +124,164 @@ test("query: pending anchor changes outcome and keeps the next pattern", () => {
     );
     assert.match(parsed.cst, /node: identifier `next`/);
   }
+});
+
+test("query: a child after a stray quantifier decides whether MISSING lacks a type", () => {
+  const initial = "(MISSING + )";
+  const edits = [];
+  for (const [edit, expected, reasons] of [
+    [
+      { byte: 11, deleteBytes: 0, insert: "(_)" },
+      "(MISSING + (_))",
+      ["missing_node_type", "misplaced_quantifier"],
+    ],
+    [
+      { byte: 11, deleteBytes: 3, insert: "" },
+      initial,
+      ["misplaced_quantifier"],
+    ],
+  ]) {
+    edits.push(edit);
+    assert.equal(applyEdits(initial, edits).toString(), expected);
+    const parsed = parse(initial, edits);
+    assert.deepEqual(parsed, parse(expected));
+    assert.deepEqual(
+      parsed.issues.map((issue) => issue.reason),
+      reasons,
+    );
+  }
+});
+
+test("query: a name read again after a reused element still depends on its separator", () => {
+  for (const [open, close] of [
+    ["", ""],
+    ["(_ ", ")"],
+    ["(", ")"],
+    ["[", "]"],
+  ]) {
+    const separator = open.length + "(#a?) b ".length;
+    const edits = [
+      { byte: separator + 1, deleteBytes: 1, insert: "\n" },
+      { byte: separator, deleteBytes: 1, insert: "" },
+    ];
+    assertIncrementalEqualsFresh(
+      `${open}(#a?) b : (c)${close}`,
+      edits,
+      `${open}(#a?) b \n(c)${close}`,
+      false,
+    );
+  }
+});
+
+test("query: splitting the character after a decoding failure extends its issue", () => {
+  for (const before of ["", ";", '"']) {
+    const initial = Buffer.concat([
+      Buffer.from(before),
+      Buffer.from([0xff]),
+      Buffer.from("日"),
+    ]);
+    const edits = [
+      { byte: before.length + 2, deleteBytes: 2, insert: "" },
+      { byte: before.length + 1, deleteBytes: 1, insert: "日" },
+    ];
+    for (const [count, end] of [
+      [1, before.length + 2],
+      [2, before.length + 1],
+    ]) {
+      const applied = edits.slice(0, count);
+      const parsed = parse(initial, applied);
+      assert.deepEqual(parsed, parse(applyEdits(initial, applied)), before);
+      assert.deepEqual(parsed.issues[0], {
+        start: `0:${before.length}`,
+        end: `0:${end}`,
+        outcome: "invalid_syntax",
+        reason: "invalid_encoding",
+      });
+    }
+  }
+});
+
+test("query: a symbol after a reused invalid character decides what owns it", () => {
+  for (const { initial, edits, expected, owner } of [
+    {
+      initial: "(a é b",
+      edits: [
+        { byte: 7, deleteBytes: 0, insert: ")" },
+        { byte: 6, deleteBytes: 2, insert: "/" },
+      ],
+      expected: "(a é /",
+      owner: /^0:1 - 0:7 +node: supertype$/m,
+    },
+    {
+      initial: "é ;b\n(c)",
+      edits: [{ byte: 6, deleteBytes: 0, insert: ":" }],
+      expected: "é ;b\n:(c)",
+      owner: /^0:0 - 1:4 +field_constraint$/m,
+    },
+  ]) {
+    assert.equal(applyEdits(initial, edits).toString(), expected);
+    const parsed = parse(initial, edits);
+    assert.deepEqual(parsed, parse(expected));
+    assert.match(parsed.cst, owner);
+  }
+});
+
+test("query: an edit between misplaced elements keeps the nodes after it", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  const position = (column) => ({ row: 0, column });
+  for (const { before, insert, after, kept } of [
+    { before: "a b ", insert: "é ", after: "c d e f g h", kept: 3 },
+    { before: "é (a) ", insert: "@", after: "é (b) é (c) é (d)", kept: 4 },
+  ]) {
+    const last = (root) => root.children.slice(-kept).map((node) => node.id);
+    const tree = parser.parse(before + after);
+    const nodes = last(tree.rootNode);
+    const start = before.length;
+    const end = start + insert.length;
+    tree.edit({
+      startIndex: start,
+      oldEndIndex: start,
+      newEndIndex: end,
+      startPosition: position(start),
+      oldEndPosition: position(start),
+      newEndPosition: position(end),
+    });
+    const source = before + insert + after;
+    const edited = parser.parse(source, tree).rootNode;
+    assert.equal(edited.toString(), parser.parse(source).rootNode.toString());
+    assert.deepEqual(last(edited), nodes, source);
+  }
+});
+
+test("query: resuming a parse after any stop keeps the fields of repeated postfixes", () => {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  // Shift the 100-step callback to cover every stop.
+  let stops = 0;
+  for (let shift = 0; shift < 100; shift += 1) {
+    const comments = ";\n".repeat(shift);
+    const source = `${comments}(node)@a+@b*@c?@d+`;
+    for (let stop = 0; ; stop += 1) {
+      let reports = 0;
+      const progressCallback = () => reports++ === stop;
+      if (parser.parse(source, null, { progressCallback })) break;
+      stops += 1;
+      const resumed = parser.parse(source).rootNode;
+      const description = `${shift} comments, stop ${stop}`;
+      const pattern = resumed.lastNamedChild;
+      assert.deepEqual(
+        ["body", "capture", "quantifier"].map(
+          (field) => pattern?.childForFieldName(field)?.startIndex,
+        ),
+        [0, 6, 8].map((index) => comments.length + index),
+        description,
+      );
+      const fresh = parser.parse(source).rootNode;
+      assert.equal(resumed.toString(), fresh.toString(), description);
+    }
+  }
+  assert.ok(stops > 0);
 });
 
 for (const entry of encodingEdits) {

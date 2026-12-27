@@ -443,6 +443,32 @@ test("query: string content keeps its capture when the closing delimiters are mi
   assert.deepEqual(content, Array("unfinished".length).fill("string"));
 });
 
+test("query: a backslash before an undecodable byte is an escape without the byte", () => {
+  const path = join(directory, "undecodable.scm");
+  writeFileSync(path, Buffer.from('"a\\\xffb"\n', "latin1"));
+  const output = assertCommand([
+    "query",
+    "--scope",
+    "source.query",
+    "--captures",
+    join(root, "queries/highlights.scm"),
+    path,
+  ]);
+  const captures = output.matchAll(
+    /capture: \d+ - ([a-z.]+), start: \(0, (\d+)\), end: \(0, (\d+)\)/g,
+  );
+  assert.deepEqual(
+    Array.from(captures, ([, name, start, end]) => [+start, +end, name]),
+    [
+      [0, 1, "punctuation.delimiter"],
+      [1, 2, "string"],
+      [2, 3, "string.escape"],
+      [4, 5, "string"],
+      [5, 6, "punctuation.delimiter"],
+    ],
+  );
+});
+
 test("query: invalid and incomplete source keeps its text without diagnostic captures", () => {
   for (const source of ["(ERROR) @\n", '((node) (#eq? "unfinished\n', ")]\n"]) {
     const actual = highlight("source.query", source);
