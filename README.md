@@ -10,6 +10,8 @@
 [Tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for
 the Tree-sitter 0.27.3 query language.
 
+This grammar was written from scratch.
+
 ## Installation
 
 ```sh
@@ -23,11 +25,9 @@ npm ci
 npm test
 ```
 
-## Specifications
+## Specification
 
-- [Tree-sitter query operators](https://tree-sitter.github.io/tree-sitter/using-parsers/queries/2-operators.html)
-- [Tree-sitter query predicates and directives](https://tree-sitter.github.io/tree-sitter/using-parsers/queries/3-predicates-and-directives.html)
-- [Tree-sitter query syntax](https://tree-sitter.github.io/tree-sitter/using-parsers/queries/1-syntax.html)
+[Tree-sitter queries](https://tree-sitter.github.io/tree-sitter/using-parsers/queries/index.html)
 
 ## License
 

@@ -4,9 +4,8 @@
     {
       "name": "query",
       "title": "Tree-sitter Query",
-      "scope": "source.query",
+      "scope": "source.tsq",
       "path": ".",
-      "file-types": ["scm"],
       "highlights": "queries/highlights.scm",
       "external-files": [
         "src/tokens.h"

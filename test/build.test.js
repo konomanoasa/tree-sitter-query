@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createTreeSitter } from "../scripts/tree-sitter.js";
 import {
   assertLicenses,
   configuration,
@@ -64,7 +65,7 @@ test("grammar names, scopes, paths and file types match the supported languages"
         fileTypes,
       ],
     ),
-    [["query", "source.query", ".", ["scm"]]],
+    [["query", "source.tsq", ".", undefined]],
   );
   assert.equal(configuration.grammars[0].highlights, "queries/highlights.scm");
   assert.deepEqual(configuration.grammars[0]["external-files"], [
@@ -121,6 +122,20 @@ test("generation reports stale and missing files without rewriting them", {
     assert.equal(existsSync(join(directory, file)), false);
   }
 });
+
+for (const args of [
+  ["test", "--update"],
+  ["t", "-u"],
+  ["test", "-ru"],
+]) {
+  test(`${args.join(" ")} rejects corpus updates`, () => {
+    using runner = createTreeSitter();
+    assert.throws(
+      () => runner.run(args, { cwd: runner.directory }),
+      /Corpus updates are disabled/,
+    );
+  });
+}
 
 for (const fixture of [
   {

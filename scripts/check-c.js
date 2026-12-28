@@ -13,7 +13,6 @@ const warnings = ["-Wall", "-Wextra", "-Werror", "-pedantic"];
 const contract = "test/scanner.test.c";
 const sources = [
   "bindings/c/tree_sitter/tree-sitter-query.h",
-  "bindings/go/scanner.c",
   "bindings/node/binding.cc",
   "bindings/python/binding.c",
   "bindings/swift/query.h",
