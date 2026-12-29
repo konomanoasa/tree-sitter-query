@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import language from "@konomanoasa/tree-sitter-query";
-import Parser from "tree-sitter";
 import {
   applyEdits,
   assertEditRoundTrip,
   assertIncrementalEqualsFresh,
+  createParser,
   parse,
 } from "./support/parser.js";
 
@@ -227,8 +226,7 @@ test("query: a symbol after a reused invalid character decides what owns it", ()
 });
 
 test("query: an edit between misplaced elements keeps the nodes after it", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
+  const parser = createParser();
   const position = (column) => ({ row: 0, column });
   for (const { before, insert, after, kept } of [
     { before: "a b ", insert: "é ", after: "c d e f g h", kept: 3 },
@@ -255,8 +253,7 @@ test("query: an edit between misplaced elements keeps the nodes after it", () =>
 });
 
 test("query: resuming a parse after any stop keeps the fields of repeated postfixes", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
+  const parser = createParser();
   // Shift the 100-step callback to cover every stop.
   let stops = 0;
   for (let shift = 0; shift < 100; shift += 1) {

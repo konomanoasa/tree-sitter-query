@@ -1,35 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, before } from "node:test";
-import { createTreeSitter, root } from "../../scripts/tree-sitter.js";
-
+import { after } from "node:test";
+import Parser from "tree-sitter";
+import language from "../../bindings/node/index.js";
+import { buildParser, createTreeSitter } from "../../scripts/tree-sitter.js";
 import { parseCst, parseTrees } from "./cst.js";
 
-const buildTimeoutMs = 60_000;
-const parseTimeoutMs = 30_000;
+export function createParser() {
+  const parser = new Parser();
+  parser.setLanguage(language);
+  return parser;
+}
 
-let runner;
-let library;
-
-before(() => {
-  runner = createTreeSitter();
-  library = join(
-    runner.directory,
-    process.platform === "win32" ? "parser.dll" : "parser",
-  );
-  const result = runner.run(["build", "--output", library, root], {
-    timeout: buildTimeoutMs,
-  });
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-});
-
-after(() => {
-  runner?.close();
-});
-
-function applyEdits(source, edits) {
+export function applyEdits(source, edits) {
   let bytes = Buffer.from(source);
   for (const edit of edits) {
     const { byte, deleteBytes, insert } = edit;
@@ -56,48 +40,59 @@ function applyEdits(source, edits) {
   return bytes;
 }
 
-function parse(source, edits = []) {
-  const directory = mkdtempSync(join(runner.directory, "input-"));
-  try {
-    const path = join(directory, "input.scm");
-    writeFileSync(path, source);
-    const args = [
-      "parse",
-      "--cst",
-      "--time",
-      "--lib-path",
-      library,
-      "--lang-name",
-      "query",
-      path,
-    ];
-    let bytes = Buffer.from(source);
-    for (const { byte, deleteBytes, insert } of edits) {
-      bytes = applyEdits(bytes, [{ byte, deleteBytes, insert }]);
-      args.push("--edits", `${byte} ${deleteBytes} ${insert}`);
-    }
-    const repeated = edits.length === 0;
-    if (repeated) args.push(path);
-    const result = runner.run(args, { timeout: parseTimeoutMs });
-    assert.ifError(result.error);
-    assert.ok(result.status === 0 || result.status === 1, result.stderr);
-    const parsed = parseTrees(result.stdout, path);
-    assert.equal(
-      parsed.length,
-      repeated ? 2 : 1,
-      result.stdout + result.stderr,
-    );
-    if (repeated) {
-      assert.equal(parsed[1], parsed[0], "a repeated fresh parse must match");
-    }
-    const cst = parsed[0];
-    return parseCst(cst, bytes);
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+function formatEdit({ byte, deleteBytes, insert }) {
+  return `${byte} ${deleteBytes} ${insert}`;
 }
 
-function assertIncrementalEqualsFresh(initial, edits, source, valid) {
+let runner;
+let library;
+after(() => runner?.close());
+
+const commandTimeoutMs = 30_000;
+
+function runParserCommand(args) {
+  const result = runner.run(args, {
+    timeout: commandTimeoutMs,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.signal, null);
+  assert.ok(
+    result.status === 0 || result.status === 1,
+    (result.stdout ?? "") + result.stderr,
+  );
+  return result;
+}
+
+export function parse(source, edits = []) {
+  runner ??= createTreeSitter();
+  library ??= buildParser(runner);
+  const bytes = applyEdits(source, edits);
+  using directory = mkdtempDisposableSync(join(runner.directory, "input-"));
+  const path = join(directory.path, "input.scm");
+  writeFileSync(path, source);
+  const args = [
+    "parse",
+    "--cst",
+    "--time",
+    "--lib-path",
+    library,
+    "--lang-name",
+    "query",
+    path,
+  ];
+  for (const edit of edits) args.push("--edits", formatEdit(edit));
+  const repeated = edits.length === 0;
+  if (repeated) args.push(path);
+  const result = runParserCommand(args);
+  const parsed = parseTrees(result.stdout, path);
+  assert.equal(parsed.length, repeated ? 2 : 1, result.stdout + result.stderr);
+  if (repeated) {
+    assert.equal(parsed[1], parsed[0], "a repeated fresh parse must match");
+  }
+  return parseCst(parsed[0], bytes);
+}
+
+export function assertIncrementalEqualsFresh(initial, edits, source, valid) {
   const description = JSON.stringify({ initial, edits, source });
   const fresh = parse(source);
   const incremental = parse(initial, edits);
@@ -111,7 +106,7 @@ function assertIncrementalEqualsFresh(initial, edits, source, valid) {
   assert.equal(incremental.cst, fresh.cst, description);
 }
 
-function assertEditRoundTrip({ initial, edit, expected, valid }) {
+export function assertEditRoundTrip({ initial, edit, expected, valid }) {
   const { byte, deleteBytes, insert } = edit;
   const edited = applyEdits(initial, [edit]).toString();
   assert.equal(
@@ -130,5 +125,3 @@ function assertEditRoundTrip({ initial, edit, expected, valid }) {
   assert.equal(applyEdits(edited, [restore]).toString(), initial);
   assertIncrementalEqualsFresh(initial, [edit, restore], initial, true);
 }
-
-export { applyEdits, assertEditRoundTrip, assertIncrementalEqualsFresh, parse };

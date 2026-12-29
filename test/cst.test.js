@@ -2,11 +2,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import language from "@konomanoasa/tree-sitter-query";
-import Parser from "tree-sitter";
 import { root } from "../scripts/tree-sitter.js";
 import { parseCst, parseTrees } from "./support/cst.js";
-import { parse } from "./support/parser.js";
+import { createParser, parse } from "./support/parser.js";
 
 function parseCorpus(text) {
   const sections = text.split("==================\n");
@@ -75,32 +73,6 @@ test("query: corpus input reader rejects unsupported conditions and framing", ()
   }
 });
 
-test("query: layout uses C locale whitespace outside strings and comments", () => {
-  for (const [whitespace, valid] of [
-    [" ", true],
-    ["\t", true],
-    ["\n", true],
-    ["\v", true],
-    ["\f", true],
-    ["\r", true],
-    ["\u0085", false],
-    ["\u00a0", false],
-    ["\u1680", false],
-    ["\u2000", false],
-    ["\u200a", false],
-    ["\u200b", false],
-    ["\u2028", false],
-    ["\u2029", false],
-    ["\u202f", false],
-    ["\u205f", false],
-    ["\u3000", false],
-  ]) {
-    const source = `(node)${whitespace}(other)`;
-    const result = parse(source);
-    assert.equal(result.valid, valid, JSON.stringify(source));
-  }
-});
-
 test("query: alternation metadata separates issues from regular members", () => {
   const nodeTypes = JSON.parse(
     readFileSync(join(root, "src", "node-types.json"), "utf8"),
@@ -125,8 +97,7 @@ test("query: alternation metadata separates issues from regular members", () => 
 });
 
 test("query: field lookups return direct children but not the fields of nested nodes", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
+  const parser = createParser();
   for (const { source, type, fields } of [
     {
       source: "[]",

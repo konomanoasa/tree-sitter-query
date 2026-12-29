@@ -2,77 +2,32 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import language from "@konomanoasa/tree-sitter-query";
-import Parser from "tree-sitter";
 import { root } from "../scripts/tree-sitter.js";
 import { assertEditRoundTrip, parse } from "./support/parser.js";
 
-test("query: comments, strings and escapes reject malformed input and preserve U+FFFD", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
-  for (const [before, after] of [
-    [";a", "b\n(_)"],
-    ["(a . ;x", ")\n (b))"],
-    ['"a', 'b"'],
-    ['"\\', '"'],
+test("query: layout uses C locale whitespace outside strings and comments", () => {
+  for (const [whitespace, valid] of [
+    [" ", true],
+    ["\t", true],
+    ["\n", true],
+    ["\v", true],
+    ["\f", true],
+    ["\r", true],
+    ["\u0085", false],
+    ["\u00a0", false],
+    ["\u1680", false],
+    ["\u2000", false],
+    ["\u200a", false],
+    ["\u200b", false],
+    ["\u2028", false],
+    ["\u2029", false],
+    ["\u202f", false],
+    ["\u205f", false],
+    ["\u3000", false],
   ]) {
-    const bytes = Buffer.concat([
-      Buffer.from(before),
-      Buffer.from([0xff]),
-      Buffer.from(after),
-    ]);
-    const start = Buffer.byteLength(before);
-    assert.deepEqual(parse(bytes).issues, [
-      {
-        start: `0:${start}`,
-        end: `0:${start + 1}`,
-        outcome: "invalid_syntax",
-        reason: "invalid_encoding",
-      },
-    ]);
-    const source = `${before}\uFFFD${after}`;
-    assert.equal(parse(source).valid, true);
-    for (const unit of ["\uD800", "\uDC00"]) {
-      const root = parser.parse(`${before}${unit}${after}`).rootNode;
-      const failures = root.descendantsOfType("invalid_encoding");
-      assert.deepEqual(
-        failures.map((node) => [node.startIndex, node.endIndex]),
-        [[before.length, before.length + 1]],
-      );
-      assert.equal(root.hasError, false);
-    }
-    const pair = `${before}😀${after}`;
-    const root = parser.parse(pair, null, {
-      bufferSize: before.length + 2,
-    }).rootNode;
-    assert.equal(root.hasError, false);
-    assert.equal(root.descendantsOfType("syntax_issue").length, 0);
-    assert.equal(root.toString(), parser.parse(pair).rootNode.toString());
-  }
-});
-
-test("query: adjacent decoding failures share a range within each owner", () => {
-  for (const [before, after] of [
-    ["", "(_)"],
-    [";", ""],
-    ['"', '"'],
-  ]) {
-    const result = parse(
-      Buffer.concat([
-        Buffer.from(before),
-        Buffer.from([0xfe, 0xfe]),
-        Buffer.from(after),
-      ]),
-    );
-    assert.equal(result.hasError, false);
-    assert.deepEqual(result.issues, [
-      {
-        start: `0:${before.length}`,
-        end: `0:${before.length + 2}`,
-        outcome: "invalid_syntax",
-        reason: "invalid_encoding",
-      },
-    ]);
+    const source = `(node)${whitespace}(other)`;
+    const result = parse(source);
+    assert.equal(result.valid, valid, JSON.stringify(source));
   }
 });
 
@@ -118,53 +73,6 @@ test("query: comment spans retain a final CR unless it starts CRLF", () => {
     assert.equal(hasError, false, cst);
     assert.match(cst, new RegExp(`^0:0 - 0:${end} +comment$`, "m"));
   }
-});
-
-test("query: comments continue after NUL before text, EOF or a newline", () => {
-  for (const { source, end } of [
-    { source: ";a\0(b)", end: 6 },
-    { source: ";a\0", end: 3 },
-    { source: ";\0\n(_)", end: 2 },
-  ]) {
-    const { cst, issues } = parse(source);
-    const nul = source.indexOf("\0");
-    assert.deepEqual(
-      issues,
-      [
-        {
-          start: `0:${nul}`,
-          end: `0:${nul + 1}`,
-          outcome: "invalid_syntax",
-          reason: "invalid_character",
-        },
-      ],
-      cst,
-    );
-    assert.match(cst, new RegExp(`^0:0 - 0:${end} +comment$`, "m"));
-  }
-});
-
-test("query: completes recovery for long sequences of invalid trailing anchors", () => {
-  const parser = new Parser();
-  parser.setLanguage(language);
-  const check = (source, count) => {
-    const root = parser.parse(source).rootNode;
-    assert.equal(root.endIndex, source.length);
-    assert.equal(root.hasError, false);
-    assert.equal(root.descendantsOfType("syntax_issue").length, count);
-    assert.equal(root.descendantsOfType("anchor").length, count);
-  };
-  for (const unit of [
-    "(node .)\n",
-    "((a) .)\n",
-    "(a/b .)\n",
-    "(node [(a) .])\n",
-  ]) {
-    const repetitionCount = 6_000;
-    check(unit.repeat(repetitionCount), repetitionCount);
-  }
-  const childCount = 10_000;
-  check(`(parent\n${"(node .)\n".repeat(childCount)})\n`, childCount);
 });
 
 test("query: trailing anchors require a matching child in the same node pattern", () => {

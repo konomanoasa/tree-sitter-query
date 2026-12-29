@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-function parseTrees(stdout, path) {
+export function parseTrees(stdout, path) {
   const parsed = [];
   let lines = [];
   for (const line of stdout.split("\n")) {
@@ -17,27 +17,29 @@ function parseTrees(stdout, path) {
   return parsed;
 }
 
-function parseCst(cst, source) {
-  const rootRange =
-    /^[0-9]+:[0-9]+ +- +([0-9]+):([0-9]+) +(•?)(query|ERROR)( |\n|$)/.exec(cst);
-  assert.ok(rootRange, cst);
+function sourceEndPoint(source) {
   const bytes = Buffer.from(source);
-  const newlineByte = 0x0a;
   let row = 0;
-  for (const byte of bytes) if (byte === newlineByte) row += 1;
-  assert.deepEqual(
-    rootRange.slice(1, 3).map(Number),
-    [row, bytes.length - bytes.lastIndexOf(newlineByte) - 1],
-    "root must reach the edited source end",
-  );
+  for (const byte of bytes) if (byte === 0x0a) row++;
+  return `${row}:${bytes.length - bytes.lastIndexOf(0x0a) - 1}`;
+}
+
+function readRoot(cst, expectedEnd) {
+  const root =
+    /^[0-9]+:[0-9]+ +- +([0-9]+:[0-9]+) +(•?)([^ \n]+)(?: |\n|$)/.exec(cst);
+  assert.ok(root, "parser produced no CST root");
+  assert.equal(root[1], expectedEnd, "root must reach the edited source end");
+  return { kind: root[3], hasError: root[2] === "•" };
+}
+
+export function parseCst(cst, source) {
+  const { kind, hasError } = readRoot(cst, sourceEndPoint(source));
+  assert.ok(kind === "query" || kind === "ERROR", cst);
   const issues = [];
   const issue =
     /^(\d+:\d+) +- +(\d+:\d+) +issue: syntax_issue\n\1 +- +\2 +(incomplete_syntax|invalid_syntax)\n\1 +- +\2 +([a-z_]+)/gm;
   for (const [, start, end, outcome, reason] of cst.matchAll(issue)) {
     issues.push({ start, end, outcome, reason });
   }
-  const hasError = rootRange[3] === "•";
   return { cst, hasError, issues, valid: !hasError && issues.length === 0 };
 }
-
-export { parseCst, parseTrees };
