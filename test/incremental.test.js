@@ -126,28 +126,51 @@ test("query: pending anchor changes outcome and keeps the next pattern", () => {
 });
 
 test("query: a child after a stray quantifier decides whether MISSING lacks a type", () => {
-  const initial = "(MISSING + )";
-  const edits = [];
-  for (const [edit, expected, reasons] of [
-    [
-      { byte: 11, deleteBytes: 0, insert: "(_)" },
-      "(MISSING + (_))",
-      ["missing_node_type", "misplaced_quantifier"],
-    ],
-    [
-      { byte: 11, deleteBytes: 3, insert: "" },
-      initial,
-      ["misplaced_quantifier"],
-    ],
+  const untyped = ["misplaced_quantifier"];
+  const lacking = ["missing_node_type", "misplaced_quantifier"];
+  for (const { initial, steps } of [
+    {
+      initial: "(MISSING + )",
+      steps: [
+        {
+          edit: { byte: 11, deleteBytes: 0, insert: "(_)" },
+          expected: "(MISSING + (_))",
+          reasons: lacking,
+        },
+        {
+          edit: { byte: 11, deleteBytes: 3, insert: "" },
+          expected: "(MISSING + )",
+          reasons: untyped,
+        },
+      ],
+    },
+    {
+      initial: "(ééMISSING + )",
+      steps: [
+        {
+          edit: { byte: 1, deleteBytes: 2, insert: "à" },
+          expected: "(àéMISSING + )",
+          reasons: ["invalid_character", ...untyped],
+        },
+        {
+          edit: { byte: 15, deleteBytes: 0, insert: "(_)" },
+          expected: "(àéMISSING + (_))",
+          reasons: ["invalid_character", ...lacking],
+        },
+      ],
+    },
   ]) {
-    edits.push(edit);
-    assert.equal(applyEdits(initial, edits).toString(), expected);
-    const parsed = parse(initial, edits);
-    assert.deepEqual(parsed, parse(expected));
-    assert.deepEqual(
-      parsed.issues.map((issue) => issue.reason),
-      reasons,
-    );
+    const edits = [];
+    for (const { edit, expected, reasons } of steps) {
+      edits.push(edit);
+      assert.equal(applyEdits(initial, edits).toString(), expected);
+      const parsed = parse(initial, edits);
+      assert.deepEqual(parsed, parse(expected));
+      assert.deepEqual(
+        parsed.issues.map((issue) => issue.reason),
+        reasons,
+      );
+    }
   }
 });
 
@@ -230,6 +253,7 @@ test("query: an edit between misplaced elements keeps the nodes after it", () =>
   const position = (column) => ({ row: 0, column });
   for (const { before, insert, after, kept } of [
     { before: "a b ", insert: "é ", after: "c d e f g h", kept: 3 },
+    { before: "@a !b ", insert: "+ ", after: "@c !d @e !f @g !h", kept: 3 },
     { before: "é (a) ", insert: "@", after: "é (b) é (c) é (d)", kept: 4 },
   ]) {
     const last = (root) => root.children.slice(-kept).map((node) => node.id);
@@ -254,9 +278,9 @@ test("query: an edit between misplaced elements keeps the nodes after it", () =>
 
 test("query: resuming a parse after any stop keeps the fields of repeated postfixes", () => {
   const parser = createParser();
-  // Shift the 100-step callback to cover every stop.
+  const callbackInterval = 100;
   let stops = 0;
-  for (let shift = 0; shift < 100; shift += 1) {
+  for (let shift = 0; shift < callbackInterval; shift += 1) {
     const comments = ";\n".repeat(shift);
     const source = `${comments}(node)@a+@b*@c?@d+`;
     for (let stop = 0; ; stop += 1) {

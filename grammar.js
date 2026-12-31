@@ -15,7 +15,8 @@ const missing = (rule, boundary, reason = rule) => ({
 });
 
 const problem = (reason, body, outcome = "invalid_syntax") => ({
-  [`_${reason}_issue`]: ($) => alias($[`_${reason}_outcome`], $[outcome]),
+  [`_${reason}_issue`]: ($) =>
+    seq(alias($[`_${reason}_outcome`], $[outcome]), $._element_end),
   [`_${reason}_outcome`]: body,
 });
 
@@ -37,7 +38,7 @@ const required = ($, element, missing, boundary) =>
   );
 
 const postfixed = ($, body) =>
-  seq(field("body", body), repeat($._postfix), $._pattern_end);
+  seq(field("body", body), repeat($._postfix), $._element_end);
 
 const misplaced = (reason, body) => ({
   ...problem(reason, ($) => $[reason]),
@@ -110,6 +111,7 @@ export default grammar({
     $._empty_boundary,
     $._node_boundary,
     $._type_boundary,
+    $._type_end,
     $._supertype_boundary,
     $._detached_identifier,
     $._misplaced_anchor,
@@ -121,7 +123,7 @@ export default grammar({
     $._child_anchor,
     $._end,
     $._postfix_start,
-    $._pattern_end,
+    $._element_end,
     $._field_boundary,
     $._negation_boundary,
     $._capture_boundary,
@@ -181,39 +183,33 @@ export default grammar({
     node_pattern: ($) =>
       seq(
         "(",
-        choice(
-          seq(
-            optional($._invalid_prefix),
-            field("node", alias($.untyped_missing_node, $.missing_node)),
-          ),
-          seq(
-            $._node_designator,
-            optional($._designator_end),
-            optional($._non_matching_children),
-            optional(seq($._matching_child_pattern, optional($._children))),
-          ),
-        ),
+        $._node_designator,
+        optional($._non_matching_children),
+        optional(seq($._matching_child_pattern, optional($._children))),
         $._close_paren,
       ),
     _node_designator: ($) =>
-      typed(
-        $,
-        "node",
-        choice(
-          seq(
-            field("node", $.identifier),
-            optional(choice($._node_damage, $._node_rest)),
+      seq(
+        typed(
+          $,
+          "node",
+          choice(
+            seq(
+              field("node", $.identifier),
+              optional(choice($._node_damage, $._node_rest)),
+            ),
+            seq(field("node", $.wildcard), optional($._node_damage)),
+            seq(field("node", alias($.wildcard, $.identifier)), $._node_rest),
+            field("node", choice($.supertype, $.missing_node)),
+            seq(
+              field("node", alias($.untyped_missing_node, $.missing_node)),
+              $._type_end,
+            ),
           ),
-          seq(field("node", $.wildcard), optional($._node_damage)),
-          seq(field("node", alias($.wildcard, $.identifier)), $._node_rest),
-          field("node", choice($.supertype, $.missing_node)),
-          seq(
-            field("node", alias($.untyped_missing_node, $.missing_node)),
-            choice(punctuation($), issue($, "misplaced_capture")),
-          ),
+          issue($, "missing_node_name"),
+          $._node_boundary,
         ),
-        issue($, "missing_node_name"),
-        $._node_boundary,
+        optional($._designator_end),
       ),
     _children: ($) =>
       repeat1(
@@ -323,17 +319,21 @@ export default grammar({
     group: ($) =>
       seq(
         "(",
-        choice(
-          alias($.group_start_pattern, $.pattern),
-          seq(
-            $._call_only_group_start,
-            optional($._call_only_group_members),
-            $._matching_child_pattern,
-          ),
-        ),
+        choice(alias($.group_start_pattern, $.pattern), $._group_lead),
         optional($._group_members),
         $._close_paren,
       ),
+    _group_lead: ($) =>
+      choice(
+        seq($._misplaced_lead, $.pattern),
+        seq(
+          $._call_only_group_start,
+          optional($._call_only_group_members),
+          $._matching_child_pattern,
+        ),
+      ),
+    _misplaced_lead: ($) =>
+      seq(issue($, "misplaced_anchor"), repeat($._invalid_text)),
     _group_members: ($) =>
       repeat1(
         choice(
@@ -359,25 +359,29 @@ export default grammar({
         ),
       ),
     _call_only_group_start: ($) =>
-      choice(
-        $._call,
-        alias($.call_only_pattern, $.pattern),
-        issue($, "misplaced_anchor"),
+      seq(
+        optional($._misplaced_lead),
+        choice($._call, alias($.call_only_pattern, $.pattern)),
       ),
 
     alternation: ($) =>
       seq(
         "[",
-        optional($._misplaced_alternatives),
-        optional(
+        choice($._matching_child_pattern, $._alternation_lead),
+        optional($._alternatives),
+        $._close_bracket,
+      ),
+    _alternation_lead: ($) =>
+      seq(
+        choice(
+          $._misplaced_alternatives,
           seq(
+            optional($._misplaced_alternatives),
             $._call_only_alternatives_start,
             optional($._call_only_alternatives),
           ),
         ),
         $._matching_child_pattern,
-        optional($._alternatives),
-        $._close_bracket,
       ),
     _alternatives: ($) => repeat1(choice($._member, misplacedConstraint($))),
     call_only_alternation: ($) =>
@@ -446,12 +450,10 @@ export default grammar({
       ($) => $.detached_supertype_separator,
     ),
     detached_supertype_separator: () => token(prec(1, "/")),
-    // Keep _name_end mandatory for node reuse.
     ...misplaced("detached_identifier", ($) =>
       seq(
         alias($._detached_identifier, $.identifier),
-        repeat(choice($._invalid_text, namePart($))),
-        $._name_end,
+        optional(rest($, namePart($))),
       ),
     ),
     ...misplaced("misplaced_anchor", ($) =>

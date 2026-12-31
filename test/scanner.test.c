@@ -201,30 +201,37 @@ static void boundaries_before_names_depend_on_the_field_separator(void) {
 }
 
 static void missing_types_are_required_only_before_dependent_elements(void) {
-  const bool valid[TOKEN_COUNT] = {[TYPE_BOUNDARY] = true};
+  const bool valid[TOKEN_COUNT] = {[TYPE_BOUNDARY] = true, [TYPE_END] = true};
   const struct {
     const char *input;
-    bool required;
+    enum Token token;
   } cases[] = {
-    {". (b)", true},
-    {"+ ;c\n(b)", true},
-    {"@x.y _", true},
-    {"@. )", true},
-    {"# a: (b)", true},
-    {"+ $ : (b)", true},
-    {"+ ;(b)\n)", false},
-    {"@x.y)", false},
-    {"# a )", false},
-    {"+ a", false},
+    {". (b)", TYPE_BOUNDARY},
+    {"+ ;c\n(b)", TYPE_BOUNDARY},
+    {"@x.y _", TYPE_BOUNDARY},
+    {"@. )", TYPE_BOUNDARY},
+    {"# a: (b)", TYPE_BOUNDARY},
+    {"+ $ : (b)", TYPE_BOUNDARY},
+    {"+ ;(b)\n)", TYPE_END},
+    {"@x.y)", TYPE_END},
+    {"# a )", TYPE_END},
+    {"+ a", TYPE_END},
+    {"", TYPE_END},
   };
   for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
     MockLexer mock = source(cases[i].input, strlen(cases[i].input));
-    assert(
-      tree_sitter_query_external_scanner_scan(NULL, &mock.lexer, valid) ==
-      cases[i].required
-    );
-    if (cases[i].required)
-      assert(mock.lexer.result_symbol == TYPE_BOUNDARY && mock.end == 0);
+    assert(tree_sitter_query_external_scanner_scan(NULL, &mock.lexer, valid));
+    assert(mock.lexer.result_symbol == cases[i].token && mock.end == 0);
+  }
+}
+
+static void type_ends_do_not_need_a_valid_type_boundary(void) {
+  const bool valid[TOKEN_COUNT] = {[COMMENT_MARKER] = true, [TYPE_END] = true};
+  const char *const inputs[] = {"", ")", "+ )", "+ a"};
+  for (size_t i = 0; i < sizeof inputs / sizeof *inputs; ++i) {
+    MockLexer mock = source(inputs[i], strlen(inputs[i]));
+    assert(tree_sitter_query_external_scanner_scan(NULL, &mock.lexer, valid));
+    assert(mock.lexer.result_symbol == TYPE_END && mock.end == 0);
   }
 }
 
@@ -289,7 +296,7 @@ static void string_context_disables_comments_and_recognizes_lf(void) {
 
 static void postfix_lookahead_leaves_comments_outside_the_boundary(void) {
   const bool valid[TOKEN_COUNT] = {
-    [PATTERN_END] = true,
+    [ELEMENT_END] = true,
     [POSTFIX_START] = true
   };
   const char input[] = " ;x\n ;y\r\n @x";
@@ -298,7 +305,17 @@ static void postfix_lookahead_leaves_comments_outside_the_boundary(void) {
   assert(postfix.lexer.result_symbol == POSTFIX_START && postfix.end == 0);
   MockLexer next = source(";x\n(b)", 6);
   assert(tree_sitter_query_external_scanner_scan(NULL, &next.lexer, valid));
-  assert(next.lexer.result_symbol == PATTERN_END && next.end == 0);
+  assert(next.lexer.result_symbol == ELEMENT_END && next.end == 0);
+}
+
+static void elements_end_without_reading_what_follows(void) {
+  const bool valid[TOKEN_COUNT] = {
+    [COMMENT_MARKER] = true,
+    [ELEMENT_END] = true
+  };
+  MockLexer mock = source(" @x", 3);
+  assert(tree_sitter_query_external_scanner_scan(NULL, &mock.lexer, valid));
+  assert(mock.lexer.result_symbol == ELEMENT_END && mock.offset == 0);
 }
 
 static void child_anchor_excludes_layout_and_comments_from_its_range(void) {
@@ -367,12 +384,14 @@ int main(void) {
   field_names_look_past_comments_without_extending_the_name();
   boundaries_before_names_depend_on_the_field_separator();
   missing_types_are_required_only_before_dependent_elements();
+  type_ends_do_not_need_a_valid_type_boundary();
   field_boundaries_follow_layout_and_leave_closing_tokens();
   comment_excludes_only_the_final_crlf();
   comment_text_ends_before_nul_and_continues_after_it();
   undecodable_input_is_read_up_to_the_scalar_after_it();
   string_context_disables_comments_and_recognizes_lf();
   postfix_lookahead_leaves_comments_outside_the_boundary();
+  elements_end_without_reading_what_follows();
   child_anchor_excludes_layout_and_comments_from_its_range();
   trailing_anchor_depends_on_closure_and_preceding_children();
   error_recovery_scans_no_token();

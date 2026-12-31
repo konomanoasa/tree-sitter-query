@@ -248,7 +248,7 @@ static bool scan_postfix(TSLexer *lexer) {
   skip_trivia(lexer, true);
   int32_t c = lexer->lookahead;
   bool postfix = c == '@' || c == '+' || c == '*' || c == '?';
-  return emit(lexer, postfix ? POSTFIX_START : PATTERN_END);
+  return emit(lexer, postfix ? POSTFIX_START : ELEMENT_END);
 }
 
 static bool scan_adjoining_name(TSLexer *lexer, bool subtype) {
@@ -298,7 +298,7 @@ static bool scan_type(TSLexer *lexer) {
   lexer->mark_end(lexer);
   for (bool invalid = false;; invalid = skip_trivia(lexer, true)) {
     int32_t c = lexer->lookahead;
-    if (c == ')' || c == ']' || lexer->eof(lexer)) return false;
+    if (c == ')' || c == ']' || lexer->eof(lexer)) return emit(lexer, TYPE_END);
     if (
       is_delimiter(c) ||
       c == '_' ||
@@ -309,7 +309,7 @@ static bool scan_type(TSLexer *lexer) {
       return emit(lexer, TYPE_BOUNDARY);
     if (is_name_start(c)) {
       if (names_field(lexer, false))
-        return !lexer->eof(lexer) && emit(lexer, TYPE_BOUNDARY);
+        return emit(lexer, lexer->eof(lexer) ? TYPE_END : TYPE_BOUNDARY);
     } else {
       lexer->advance(lexer, false);
       if (c == '@' && (is_name_start(lexer->lookahead) || is_invalid(lexer)))
@@ -381,13 +381,15 @@ bool tree_sitter_query_external_scanner_scan(
   if (valid[RESUMPTION]) return scan_resumption(lexer, valid);
   if (valid[UNEXPECTED_CALL_SPACING])
     return scan_call_gap(lexer, valid[CALL_NAME_BOUNDARY]);
-  if (valid[PATTERN_END]) return scan_postfix(lexer);
+  if (valid[POSTFIX_START]) return scan_postfix(lexer);
+  if (valid[ELEMENT_END]) return emit(lexer, ELEMENT_END);
   if (valid[COMMENT_END]) return scan_text(lexer, true);
   if (valid[STRING_CONTENT]) return scan_text(lexer, false);
   if (valid[CAPTURE_BOUNDARY] || valid[SUBTYPE_BOUNDARY])
     return scan_adjoining_name(lexer, valid[SUBTYPE_BOUNDARY]);
   while (is_layout(lexer->lookahead)) lexer->advance(lexer, true);
-  if (lexer->eof(lexer)) return valid[END] && emit(lexer, END);
+  if (lexer->eof(lexer) && !valid[TYPE_END])
+    return valid[END] && emit(lexer, END);
   int32_t c = lexer->lookahead;
   if (c == ';') {
     lexer->advance(lexer, false);
@@ -407,6 +409,6 @@ bool tree_sitter_query_external_scanner_scan(
   )
     return scan_name(lexer, valid);
   if (scan_boundary(lexer, valid)) return true;
-  if (valid[TYPE_BOUNDARY]) return scan_type(lexer);
+  if (valid[TYPE_END]) return scan_type(lexer);
   return c == '.' && valid[MISPLACED_ANCHOR] && scan_anchor(lexer, valid);
 }

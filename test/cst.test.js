@@ -73,27 +73,37 @@ test("query: corpus input reader rejects unsupported conditions and framing", ()
   }
 });
 
-test("query: alternation metadata separates issues from regular members", () => {
+test("query: metadata separates issues from members, which only a group requires", () => {
   const nodeTypes = JSON.parse(
     readFileSync(join(root, "src", "node-types.json"), "utf8"),
   );
-  const alternation = nodeTypes.find((node) => node.type === "alternation");
-  assert.deepEqual(alternation.fields.issue, {
-    multiple: true,
-    required: false,
-    types: [{ type: "syntax_issue", named: true }],
-  });
-  assert.deepEqual(alternation.children, {
-    multiple: true,
-    required: false,
-    types: [
-      { type: "call", named: true },
-      { type: "directive", named: true },
-      { type: "field_constraint", named: true },
-      { type: "pattern", named: true },
-      { type: "predicate", named: true },
-    ],
-  });
+  const members = [
+    { type: "call", named: true },
+    { type: "directive", named: true },
+    { type: "field_constraint", named: true },
+    { type: "pattern", named: true },
+    { type: "predicate", named: true },
+  ];
+  for (const { type, required, types } of [
+    { type: "alternation", required: false, types: members },
+    {
+      type: "group",
+      required: true,
+      types: [{ type: "anchor", named: true }, ...members],
+    },
+  ]) {
+    const node = nodeTypes.find((node) => node.type === type);
+    assert.deepEqual(
+      node.fields.issue,
+      {
+        multiple: true,
+        required: false,
+        types: [{ type: "syntax_issue", named: true }],
+      },
+      type,
+    );
+    assert.deepEqual(node.children, { multiple: true, required, types }, type);
+  }
 });
 
 test("query: field lookups return direct children but not the fields of nested nodes", () => {
