@@ -13,7 +13,7 @@
     }
   ],
   "metadata": {
-    "version": "0.11.0",
+    "version": "0.11.1",
     "description": "Tree-sitter grammar for Tree-sitter Query.",
     "license": "MIT",
     "links": {
