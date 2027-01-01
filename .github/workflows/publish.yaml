@@ -116,3 +116,42 @@ jobs:
           [[ $GITHUB_REF_NAME == "v$package_version" ]]
       - run: uv build --sdist --no-sources
       - run: uv publish --trusted-publishing always
+
+  wasm:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+      - name: Verify tag matches grammar version
+        run: |
+          grammar_version=$(jq -er '.metadata.version' tree-sitter.json)
+          readonly grammar_version
+          [[ $GITHUB_REF_NAME == "v$grammar_version" ]]
+      - run: npm ci
+      - name: Build and test the Wasm parser
+        run: |
+          export TREE_SITTER_LIBDIR="$RUNNER_TEMP/wasm"
+          mkdir -p "$TREE_SITTER_LIBDIR"
+          npm exec -- tree-sitter build --wasm --output "$TREE_SITTER_LIBDIR/query.wasm" .
+          printf '{"parser-directories":[".."]}\n' > "$RUNNER_TEMP/config.json"
+          npm exec -- tree-sitter parse --wasm --quiet --config-path "$RUNNER_TEMP/config.json" <<< '(identifier) @name'
+          mv "$TREE_SITTER_LIBDIR/query.wasm" "$RUNNER_TEMP/tree-sitter-query.wasm"
+      - name: Publish the Wasm parser on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          readonly tag_sha
+          [[ $tag_sha == "$GITHUB_SHA" ]]
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes "WebAssembly parser for Tree-sitter Query." \
+            "$RUNNER_TEMP/tree-sitter-query.wasm" LICENSE
